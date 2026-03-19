@@ -309,7 +309,7 @@ When you look around and read a bad situation, you can ask:\n\
  - What\'s the biggest threat?\n\
  - What\'s most vulnerable to me?\n\
  - What\'s the best way to protect the victims?',
-        mixed: 'On a 10+, hold 1. One hold can be spent\
+        mixed: 'On a 7-9, hold 1. One hold can be spent\
  to ask the Keeper one of the following questions (if you act on the answers,\
  you get +1 ongoing while the information is relevant):\n\
  - What\'s my best way in?\n\
