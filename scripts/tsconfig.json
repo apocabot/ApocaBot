@@ -4,5 +4,5 @@
     "lib": ["es2024"],
     "types": ["node", "../worker-configuration.d.ts"]
   },
-  "include": [".", "../src"]
+  "include": [".", "../src", "../schema"]
 }

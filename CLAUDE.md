@@ -28,10 +28,12 @@ npm run types            # regenerate worker-configuration.d.ts after changing w
 npm run register:dev     # register slash commands in DISCORD_DEV_GUILD_ID
 npm run register:global  # register global commands for whichever app .dev.vars points at
 npm run deploy           # deploy the dev Worker (apocabot-dev)
+npm run build:games      # validate games/*.yaml and write src/generated/games.ts (pre-hooks run this for you)
+npm run convert -- <game-id> [--force]   # draft games/<id>.yaml from legacy/moves/<id>.js, with a review list
+npm run db:migrate:local # apply migrations/ to the local D1 used by npm run dev
+npm run db:migrate:dev   # apply migrations/ to the remote dev D1 (do this before deploying a new migration)
 npx wrangler deploy --env production   # production: only when a person explicitly asks
 ```
-
-Planned: `npm run build:games` (Phase 2) validates and compiles `games/*.yaml`.
 
 ### Layout notes
 
@@ -40,8 +42,20 @@ Planned: `npm run build:games` (Phase 2) validates and compiles `games/*.yaml`.
 - `src/commands/`: one file per slash command, exporting a `Command` (definition and `execute`).
   Add new commands to `src/commands/index.ts`. The registration script imports that list, so
   command files must not import anything that only works inside Workers.
-- `src/engine/`: pure game logic such as dice. Take randomness as a `Rng` parameter so tests can
-  pass a fixed sequence.
+- `src/engine/`: pure game logic: `dice.ts` (expressions), `sheet.ts` (stat defaults, set/shift
+  rules, rendering) and `moves.ts` (resolving a move into a roll and outcome). Take randomness as
+  a `Rng` parameter so tests can pass a fixed sequence.
+- `src/games/index.ts`: lookups over the compiled games (`getGame`, `searchMoves`, `findStat`,
+  `choosableStats`). Types come from `schema/game.schema.ts`.
+- `src/db/`: typed D1 queries. Change characters only through `updateCharacter` (it handles
+  concurrent writes).
+- `src/commands/context.ts`: `requireTable` (campaign and game for the channel) and
+  `requireMyCharacter`. They throw `UserError`, which the router turns into a private reply.
+  Throw `UserError` for anything the player should read, and plain `Error` for bugs.
+- `src/env.ts`: `AppEnv`, the `Env` with `DB` guaranteed. Commands take `AppEnv`.
+- Tests: `test/helpers.ts` has `run(...)` and `autocomplete(...)` to drive commands against a real
+  local D1 (migrations applied in `test/setup.ts`). Use `newChannel()` so tests don't share
+  campaigns.
 - `discord-api-types` ships CommonJS. `vitest.config.ts` pre-bundles it for the test runtime; keep
   that in place.
 - npm 11 blocks install scripts unless they're allowed: `package.json` `allowScripts` lists

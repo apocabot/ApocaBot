@@ -1,0 +1,382 @@
+# Dungeon World. Converted from v1 by scripts/convert-legacy.ts, then hand-reviewed (2026-12-06).
+# Field reference: schema/game.schema.ts. Check your edits with: npm run build:games
+id: dungeon-world
+name: Dungeon World
+icon: https://i.imgur.com/rffkAsW.png
+credits: Dungeon World by Sage LaTorra and Adam Koebel, licensed CC-BY 3.0. The Perilous Wilds moves by Jason Lutes.
+stats:
+  - { id: str, label: STR, type: modifier }
+  - { id: dex, label: DEX, type: modifier }
+  - { id: con, label: CON, type: modifier }
+  - { id: int, label: INT, type: modifier }
+  - { id: wis, label: WIS, type: modifier }
+  - { id: cha, label: CHA, type: modifier }
+  - { id: dam, label: Damage, type: die, choices: [d4, d6, d8, d10, d12] }
+  - { id: hp, label: HP, type: counter, min: 0 }
+  - { id: lvl, label: Level, type: counter, default: 1, min: 1 }
+  - { id: xp, label: XP, type: track, max: { stat: lvl, plus: 7 }, full_note: Level up!, can_exceed: true }
+categories:
+  - { id: basic, name: Basic Moves }
+  - { id: special, name: Special Moves }
+  - { id: the-perilous-wilds, name: The Perilous Wilds }
+moves:
+  - id: damage
+    name: Roll Damage
+    aliases: [dam]
+    category: basic
+    text: Roll your damage die (set it with /stat), plus any bonus from your weapon or move.
+    roll: { dice: dam }
+
+  - id: hack-and-slash
+    name: Hack and Slash
+    aliases: [hack, hackandslash, slash]
+    category: basic
+    text: When you attack an enemy in melee, roll +STR.
+    roll: str
+    outcomes:
+      hit: On a 10+, you deal your damage to the enemy and avoid their attack. At your option, you may choose to do +1d6 damage but expose yourself to the enemy’s attack.
+      partial: On a 7–9, you deal your damage to the enemy and the enemy makes an attack against you.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: volley
+    name: Volley
+    category: basic
+    text: When you take aim and shoot at an enemy at range, roll +DEX.
+    roll: dex
+    outcomes:
+      hit: On a 10+, you have a clear shot—deal your damage.
+      partial: |-
+        On a 7–9, choose one (whichever you choose you deal your damage):
+        - You have to move to get the shot, placing you in danger as described by the GM
+        - You have to take what you can get: -1d6 damage
+        - You have to take several shots, reducing your ammo by 1
+      miss: On a 6-, be prepared for the worst...
+
+  - id: defy-danger
+    name: Defy Danger
+    aliases: [defy, defydanger, danger]
+    category: basic
+    text: |-
+      When you act despite an imminent threat or suffer a calamity, say how you deal with it and roll. If you do it:
+      - by powering through, +STR
+      - by getting out of the way or acting fast, +DEX
+      - by enduring, +CON
+      - with quick thinking, +INT
+      - through mental fortitude, +WIS
+      - using charm or social grace, +CHA
+    roll: choose
+    outcomes:
+      hit: On a 10+, you do what you set out to, the threat doesn’t come to bear.
+      partial: 'On a 7–9, you stumble, hesitate, or flinch: the GM will offer you a worse outcome, hard bargain, or ugly choice.'
+      miss: On a 6-, be prepared for the worst...
+
+  - id: defend
+    name: Defend
+    category: basic
+    text: |-
+      When you stand in defense of a person, item, or location under attack, roll +CON. You may:
+      - Redirect an attack from the thing you defend to yourself
+      - Halve the attack’s effect or damage
+      - Open up the attacker to an ally giving that ally +1 forward against the attacker
+      - Deal damage to the attacker equal to your level
+    roll: con
+    outcomes:
+      hit: |-
+        On a 10+, hold 3. As long as you stand in defense, when you or the thing you defend is attacked you may spend hold, 1 for 1, to choose an option:
+        - Redirect an attack from the thing you defend to yourself
+        - Halve the attack’s effect or damage
+        - Open up the attacker to an ally giving that ally +1 forward against the attacker
+        - Deal damage to the attacker equal to your level
+      partial: |-
+        On a 7-9, hold 1. As long as you stand in defense, when you or the thing you defend is attacked you may spend hold, 1 for 1, to choose an option:
+        - Redirect an attack from the thing you defend to yourself
+        - Halve the attack’s effect or damage
+        - Open up the attacker to an ally giving that ally +1 forward against the attacker
+        - Deal damage to the attacker equal to your level
+      miss: On a 6-, be prepared for the worst...
+
+  - id: spout-lore
+    name: Spout Lore
+    aliases: [spout, spoutlore, lore]
+    category: basic
+    text: When you consult your accumulated knowledge about something, roll +INT.
+    roll: int
+    outcomes:
+      hit: On a 10+, the GM will tell you something interesting and useful about the subject relevant to your situation.
+      partial: On a 7–9, the GM will only tell you something interesting — it’s on you to make it useful.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: discern-realities
+    name: Discern Realities
+    aliases: [discern, discernrealities, realities]
+    category: basic
+    text: |-
+      When you closely study a situation or person, roll +WIS. You may ask:
+      - What happened here recently?
+      - What is about to happen?
+      - What should I be on the lookout for?
+      - What here is useful or valuable to me?
+      - Who’s really in control here?
+      - What here is not what it appears to be?
+    roll: wis
+    outcomes:
+      hit: |-
+        On a 10+, ask the GM 3 questions from the list below. Take +1 forward when acting on the answers.
+        - What happened here recently?
+        - What is about to happen?
+        - What should I be on the lookout for?
+        - What here is useful or valuable to me?
+        - Who’s really in control here?
+        - What here is not what it appears to be?
+      partial: |-
+        On a 7-9, ask the GM 1 question from the list below. Take +1 forward when acting on the answers.
+        - What happened here recently?
+        - What is about to happen?
+        - What should I be on the lookout for?
+        - What here is useful or valuable to me?
+        - Who’s really in control here?
+        - What here is not what it appears to be?
+      miss: On a 6-, be prepared for the worst...
+
+  - id: parley
+    name: Parley
+    category: basic
+    text: When you have leverage on a GM Character and manipulate them, roll +CHA.
+    roll: cha
+    outcomes:
+      hit: On a 10+, they do what you ask if you first promise what they ask of you.
+      partial: On a 7–9, they will do what you ask, but need some concrete assurance of your promise, right now.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: aid-or-interfere
+    name: Aid or Interfere
+    aliases: [aid, interfere, aidorinterfere]
+    category: basic
+    text: When you help or hinder someone you have a bond with, roll + the number of bonds you have with that character.
+    roll: plain
+    outcomes:
+      hit: On a 10+ the character you chose takes +1 or -2, your choice.
+      partial: On a 7–9, the character you chose takes +1 or -2, your choice. You also expose yourself to danger, retribution, or cost.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: last-breath
+    name: Last Breath
+    aliases: [last, breath, lastbreath]
+    category: special
+    text: When you’re dying you catch a glimpse of what lies beyond the Black Gates of Death’s Kingdom (the GM will describe it). Then roll (just roll, + NOTHING — yeah, Death doesn’t care how tough or cool you are)
+    roll: plain
+    outcomes:
+      hit: On a 10+, you’ve cheated Death — you’re in a bad spot but you’re still alive.
+      partial: On a 7–9, Death himself will offer you a bargain. Take it and stabilize or refuse and pass beyond the Black Gates into whatever fate awaits you.
+      miss: On a 6-, your fate is sealed...
+
+  - id: take-watch
+    name: Take Watch
+    aliases: [take, watch, takewatch]
+    category: special
+    text: When you’re on watch and something approaches the camp roll +WIS.
+    roll: wis
+    outcomes:
+      hit: On a 10+, you’re able to wake the camp and prepare a response, everyone in the camp takes +1 forward.
+      partial: On a 7–9, you react just a moment too late; your companions in camp are awake but haven’t had time to prepare. They have weapons and armor but little else.
+      miss: On a 6-, whatever lurks outside the campfire’s light has the drop on you...
+
+  - id: undertake-a-perilous-journey
+    name: Undertake a Perilous Journey
+    aliases: [undertake, journey, perilous, perilousjourney, undertakeaperilousjourney]
+    category: special
+    text: When you travel through hostile territory, choose one member of the party to be Trailblazer, one to be Scout, and one to be Quartermaster. Each character with a job to do rolls their job title +WIS.
+
+  - id: trailblazer
+    name: Trailblazer
+    category: special
+    text: When you are the Trailblazer on a Perilous Journey, roll +WIS.
+    roll: wis
+    outcomes:
+      hit: On a 10+, the trailblazer reduces the amount of time it takes to reach your destination (the GM will say by how much).
+      partial: On a 7–9, the journey takes about as long as expected.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: scout
+    name: Scout
+    category: special
+    text: When you are the Scout on a Perilous Journey, roll +WIS.
+    roll: wis
+    outcomes:
+      hit: On a 10+, the scout will spot any trouble quick enough to let you get the drop on it.
+      partial: On a 7–9, no one gets the drop on you but you don’t get the drop on them either.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: quartermaster
+    name: Quartermaster
+    aliases: [quarter]
+    category: special
+    text: When you are the Quartermaster on a Perilous Journey, roll +WIS.
+    roll: wis
+    outcomes:
+      hit: On a 10+, the quartermaster reduces the number of rations required by one.
+      partial: On a 7–9, the normal number of rations are consumed.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: carouse
+    name: Carouse
+    category: special
+    text: |-
+      When you return triumphant and throw a big party, spend 100 coins and roll +1 for every extra 100 coins spent. It's possible that:
+      - You befriend a useful NPC.
+      - You hear rumors of opportunity.
+      - You gain useful information
+      - You are not entangled, ensorcelled, or tricked.
+    roll: plain
+    outcomes:
+      hit: |-
+        On a 10+, choose 3.
+        - You befriend a useful NPC.
+        - You hear rumors of opportunity.
+        - You gain useful information
+        - You are not entangled, ensorcelled, or tricked.
+      partial: |-
+        On a 7-9, choose 1.
+        - You befriend a useful NPC.
+        - You hear rumors of opportunity.
+        - You gain useful information
+        - You are not entangled, ensorcelled, or tricked.
+      miss: On a 6-, you still choose one, but things get really out of hand (the GM will say how).
+
+  - id: caving
+    name: Caving
+    aliases: [cave]
+    category: the-perilous-wilds
+    text: When you venture into the caves, roll +WIS
+    roll: wis
+    outcomes:
+      hit: On a 10+, you find your way to the vein of precious metal deep within, but getting out is another matter.
+      partial: On a 7–9, you encounter a foul denizen or deadly hazard (ask the GM what).
+      miss: On a 6-, be prepared for the worst...
+
+  - id: obscured-pits-falls
+    name: Obscured Pits and Falls
+    aliases: [pitfall, pitfalls, pits, pit, fall, falls, obscured, obscurdpitsandfalls]
+    category: the-perilous-wilds
+    text: When you cross dangerous terrain, roll +WIS
+    roll: wis
+    outcomes:
+      hit: On a 10+, you notice the drop, and not a moment too soon.
+      partial: On a 7–9, you step into it, but you have a split-second to save yourself from falling to a fate of the GM's choosing. What do you do?
+      miss: On a 6-, be prepared for the worst...
+
+  - id: foraging
+    name: Foraging
+    aliases: [forage]
+    category: the-perilous-wilds
+    text: When you spend a day seeking food in the wild, and your surroundings are not Barren, roll +WIS.
+    roll: wis
+    outcomes:
+      hit: On a 10+, you gain 1d4 rations if you have the knowledge and gear needed to trap or hunt.
+      partial: On a 7–9, you gain 1d4 rations if you have the knowledge and gear needed to trap or hunt, but first face a Discovery or Danger of the GM's choice.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: make-camp
+    name: Make Camp
+    aliases: [makecamp, camp, make]
+    category: the-perilous-wilds
+    text: When you settle in to rest, choose one member of the party to Manage Provisions. Then, if you eat and drink, and have enough XP, you may level up. If you're bedding down in dangerous lands, decide on a watch order. Then, the GM chooses one person on watch during the night to roll +nothing.
+    roll: plain
+    outcomes:
+      hit: On a 10+, the night passes without incident.
+      partial: |-
+        On a 7–9, the GM chooses 1 from the list below:
+        - The person on watch notices a nearby Discovery.
+        - One party member of the GM’s choice suffers a restless night.
+        - One or more followers causes trouble.
+        - A Danger approaches — it’s not immediately hostile, but whoever’s on watch had better Stay Sharp anyway.
+      miss: On a 6-, everyone marks XP, and a Danger manifests. You’d better Stay Sharp!
+
+  - id: scout-ahead
+    name: Scout Ahead
+    aliases: [scoutahead, ahead]
+    category: the-perilous-wilds
+    text: When you take point and look for anything out of the ordinary, roll +WIS.
+    roll: wis
+    outcomes:
+      hit: |-
+        On a 10+, choose 2 from the list below:
+        - You get the drop on whatever lies ahead.
+        - You discern a beneficial aspect of the terrain — shortcut, shelter, or tactical advantage (describe it).
+        - You make a Discovery (ask the GM).
+        - You notice sign of a nearby Danger — ask the GM what it is, and what it might signify.
+      partial: |-
+        On a 7–9, choose 1 from the list below:
+        - You get the drop on whatever lies ahead.
+        - You discern a beneficial aspect of the terrain — shortcut, shelter, or tactical advantage (describe it).
+        - You make a Discovery (ask the GM).
+        - You notice sign of a nearby Danger — ask the GM what it is, and what it might signify.
+      miss: On a 6-, mark XP and the GM makes a move.
+
+  - id: navigate
+    name: Navigate
+    aliases: [nav]
+    category: the-perilous-wilds
+    text: When you plot the best course through dangerous or unfamiliar lands, roll +INT.
+    roll: int
+    outcomes:
+      hit: On a 10+, You avoid dangers and distractions and make good time, reaching a point of the GM’s choosing before you need to Make Camp.
+      partial: |-
+        On a 7–9, choose 1 from the list below:
+        - You happen upon a Discovery missed by the scout.
+        - The going is slow, or you wander off course. The GM says which, and where you end up on the map.
+        - You encounter a Danger; whether or not you’re surprised depends on whether the scout has the drop on it.
+      miss: On a 6-, mark XP and the GM makes a move.
+
+  - id: manage-provisions
+    name: Manage Provisions
+    aliases: [manage, provisions, manageprovisions]
+    category: the-perilous-wilds
+    text: When you prepare and distribute food for the party, roll +WIS.
+    roll: wis
+    outcomes:
+      hit: |-
+        On a 10+, choose 1 from the list below
+        - Careful management reduces the amount of rations consumed (ask the GM by how much)
+        - The party consumes the expected amount and the food you prepare is excellent — describe it, and everyone who licks their lips takes +1 forward.
+      partial: The party consumes the expected amount of rations (1 per person if Making Camp, 1 per person per day if making a Journey).
+      miss: On a 6-, mark XP and the GM makes a move.
+
+  - id: hunker-down
+    name: Hunker Down
+    aliases: [hunker, hunkerdown, down]
+    category: the-perilous-wilds
+    text: When you take shelter to wait out the elements, choose 1 party member to roll +nothing.
+    roll: plain
+    outcomes:
+      hit: On a 10+, It doesn't take long for things to clear up.
+      partial: On a 7–9, Things aren’t going to change any time soon. You can Forge Ahead, or Make Camp here for the night and hope things have changed by morning.
+      miss: On a 6-, mark XP, and the GM makes a move.
+
+  - id: forge-ahead
+    name: Forge Ahead
+    aliases: [forge, forgeahead]
+    category: the-perilous-wilds
+    text: When you push on despite powerful opposition from the elements, roll +CON.
+    roll: con
+    outcomes:
+      hit: On a 10+, you go as far as you are able before needing to pause for a rest.
+      partial: |-
+        On a 7–9, choose 1 from the list below:
+        - You go as far as you are able, but overtax yourself and become weak, shaky, or sick (choose one).
+        - You go as far as you are able, but the weather takes its deepest toll on your gear (ask the GM how).
+        - On second thought, maybe you’re better off staying put.
+      miss: On a 6-, mark XP and the GM makes a move.
+
+  - id: end-of-session
+    name: End of Session
+    aliases: [sessionend, endsession, endofsession, session]
+    category: special
+    text: |-
+      When you reach the end of a session, choose one of your bonds that you feel is resolved (completely explored, no longer relevant, or otherwise). Ask the player of the character you have the bond with if they agree. If they do, mark XP and write a new bond with whomever you wish.
+
+      Once bonds have been updated look at your alignment. If you fulfilled that alignment at least once this session, mark XP. Then answer these three questions as a group:
+      - Did we learn something new and important about the world?
+      - Did we overcome a notable monster or enemy?
+      - Did we loot a memorable treasure?
+      **For each “yes” answer everyone marks XP.**

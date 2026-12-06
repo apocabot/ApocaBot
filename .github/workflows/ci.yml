@@ -18,6 +18,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Check game files
+        run: npm run build:games -- --check
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check

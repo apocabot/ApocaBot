@@ -10,12 +10,17 @@ import {
   formatExpression,
   OUTCOME_LABELS,
   parseRoll,
-  RollError,
   withDefaultDice,
   type Rng,
+  type StatLookup,
 } from '../engine/dice.js';
-import { displayName, ephemeral, reply, stringOption } from '../discord/util.js';
-import type { Command, CommandContext } from './types.js';
+import { statValue } from '../engine/sheet.js';
+import { parseOptions } from '../discord/options.js';
+import { displayName, reply } from '../discord/util.js';
+import { UserError } from '../errors.js';
+import { findStat } from '../games/index.js';
+import { requireMyCharacter, requireTable } from './context.js';
+import type { Command } from './types.js';
 
 export function makeRollCommand(rng: Rng = cryptoRng): Command {
   return {
@@ -26,7 +31,7 @@ export function makeRollCommand(rng: Rng = cryptoRng): Command {
         {
           type: ApplicationCommandOptionType.String,
           name: 'dice',
-          description: 'e.g. +1, 1d8+2, 2d6-1+1d4',
+          description: 'e.g. +1, +str, 1d8+2, 2d6-1+1d4',
           max_length: 100,
           required: false,
         },
@@ -35,24 +40,40 @@ export function makeRollCommand(rng: Rng = cryptoRng): Command {
       contexts: [InteractionContextType.Guild],
     },
 
-    execute({ interaction }: CommandContext) {
-      const input = stringOption(interaction, 'dice') ?? '';
+    async execute({ interaction, env }) {
+      const input = parseOptions(interaction.data.options).string('dice') ?? '';
+      let terms;
       try {
-        const terms = withDefaultDice(parseRoll(input));
-        // Character stats arrive in Phase 2; until then any stat name is unknown.
-        const result = evaluateRoll(terms, rng, () => undefined);
-        const lines = [`${describeRoll(result)} = **${result.total}**`];
-        if (result.outcome) lines.push(`**${OUTCOME_LABELS[result.outcome]}**`);
-        return reply({
-          author: { name: displayName(interaction) },
-          title: `🎲 ${formatExpression(terms)}`,
-          description: lines.join('\n'),
-        });
+        terms = withDefaultDice(parseRoll(input));
       } catch (e) {
-        if (e instanceof RollError)
-          return ephemeral(`${e.message}\nTry something like \`+1\`, \`1d8+2\` or \`2d6-1+1d4\`.`);
+        if (e instanceof UserError)
+          throw new UserError(`${e.message}\nTry something like \`+1\`, \`+str\`, \`1d8+2\` or \`2d6-1+1d4\`.`);
         throw e;
       }
+
+      // Only look up the character when the expression uses stats; plain dice work anywhere.
+      let who = displayName(interaction);
+      let lookup: StatLookup = () => undefined;
+      if (terms.some((t) => t.kind === 'stat')) {
+        const table = await requireTable(interaction, env);
+        const character = await requireMyCharacter(interaction, env, table);
+        who = character.name;
+        lookup = (name) => {
+          const stat = findStat(table.game, name);
+          if (!stat)
+            throw new UserError(
+              `${table.game.name} has no stat \`${name}\`. Its stats are: ${table.game.stats.map((s) => s.id).join(', ')}.`,
+            );
+          const value = statValue(table.game, character.stats, stat.id);
+          if (value === undefined) throw new UserError(`Your ${stat.label} isn't set yet. Set it with \`/stat set\`.`);
+          return value;
+        };
+      }
+
+      const result = evaluateRoll(terms, rng, lookup);
+      const lines = [`${describeRoll(result)} = **${result.total}**`];
+      if (result.outcome) lines.push(`**${OUTCOME_LABELS[result.outcome]}**`);
+      return reply({ author: { name: who }, title: `🎲 ${formatExpression(terms)}`, description: lines.join('\n') });
     },
   };
 }

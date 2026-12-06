@@ -8,6 +8,8 @@
  * An expression with no dice term rolls 2d6 (the PbtA default).
  */
 
+import { UserError } from '../errors.js';
+
 export type Sign = 1 | -1;
 
 export type Term =
@@ -17,7 +19,7 @@ export type Term =
 
 export const LIMITS = { maxCount: 200, maxSides: 2000, maxTerms: 20 } as const;
 
-export class RollError extends Error {}
+export class RollError extends UserError {}
 
 // Whitespace may separate a sign from its term or terms from each other, but never splits a
 // number: "2d6 1" is an error (missing sign), not "2d61".
@@ -77,12 +79,13 @@ export const cryptoRng: Rng = {
   },
 };
 
-export type StatLookup = (name: string) => number | undefined;
+/** A stat's value: a number, or a die size such as "d8" (rolled when used). */
+export type StatLookup = (name: string) => number | string | undefined;
 
 export type EvaluatedTerm =
   | { kind: 'dice'; sign: Sign; count: number; sides: number; rolls: number[]; subtotal: number }
   | { kind: 'mod'; sign: Sign; value: number; subtotal: number }
-  | { kind: 'stat'; sign: Sign; name: string; value: number; subtotal: number };
+  | { kind: 'stat'; sign: Sign; name: string; value: number; die?: { sides: number; roll: number }; subtotal: number };
 
 export type Outcome = 'hit' | 'partial' | 'miss';
 
@@ -105,7 +108,12 @@ export function evaluateRoll(terms: Term[], rng: Rng, stats: StatLookup): RollRe
       case 'stat': {
         const value = stats(t.name);
         if (value === undefined) throw new RollError(`Unknown stat \`${t.name}\`.`);
-        return { ...t, value, subtotal: t.sign * value };
+        if (typeof value === 'number') return { ...t, value, subtotal: t.sign * value };
+        const die = /^d(\d+)$/.exec(value);
+        if (!die) throw new RollError(`\`${t.name}\` isn't set to a number or a die yet.`);
+        const sides = Number(die[1]);
+        const roll = rng.die(sides);
+        return { ...t, value: roll, die: { sides, roll }, subtotal: t.sign * roll };
       }
     }
   });
@@ -136,7 +144,9 @@ export function describeRoll(result: RollResult): string {
         case 'mod':
           return `${op}${t.value}`;
         case 'stat':
-          return `${op}${t.name.toUpperCase()} (${t.value})`;
+          return t.die
+            ? `${op}${t.name.toUpperCase()} d${t.die.sides} (${t.die.roll})`
+            : `${op}${t.name.toUpperCase()} (${t.value})`;
       }
     })
     .join('');

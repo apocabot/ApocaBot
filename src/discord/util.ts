@@ -1,8 +1,6 @@
 import {
-  ApplicationCommandOptionType,
   InteractionResponseType,
   MessageFlags,
-  type APIChatInputApplicationCommandInteraction,
   type APIEmbed,
   type APIInteraction,
   type APIInteractionResponseChannelMessageWithSource,
@@ -10,18 +8,27 @@ import {
 
 export const EMBED_COLOR = 0x1f1f1f;
 
-export function reply(embed: APIEmbed): APIInteractionResponseChannelMessageWithSource {
+const LIMITS = { title: 256, description: 4096, author: 256, footer: 2048, content: 2000 };
+
+export function reply(
+  embed: APIEmbed,
+  { private: isPrivate = false } = {},
+): APIInteractionResponseChannelMessageWithSource {
   return {
     type: InteractionResponseType.ChannelMessageWithSource,
-    data: { embeds: [{ color: EMBED_COLOR, ...embed }], allowed_mentions: { parse: [] } },
+    data: {
+      embeds: [{ color: EMBED_COLOR, ...clipEmbed(embed) }],
+      allowed_mentions: { parse: [] },
+      ...(isPrivate ? { flags: MessageFlags.Ephemeral } : {}),
+    },
   };
 }
 
-/** A reply only the invoking user can see. */
+/** A plain-text reply only the invoking user can see. */
 export function ephemeral(content: string): APIInteractionResponseChannelMessageWithSource {
   return {
     type: InteractionResponseType.ChannelMessageWithSource,
-    data: { content, flags: MessageFlags.Ephemeral, allowed_mentions: { parse: [] } },
+    data: { content: clip(content, LIMITS.content), flags: MessageFlags.Ephemeral, allowed_mentions: { parse: [] } },
   };
 }
 
@@ -30,7 +37,16 @@ export function displayName(interaction: APIInteraction): string {
   return interaction.member?.nick ?? user?.global_name ?? user?.username ?? 'Someone';
 }
 
-export function stringOption(interaction: APIChatInputApplicationCommandInteraction, name: string): string | undefined {
-  const option = interaction.data.options?.find((o) => o.name === name);
-  return option?.type === ApplicationCommandOptionType.String ? option.value : undefined;
+function clipEmbed(e: APIEmbed): APIEmbed {
+  return {
+    ...e,
+    ...(e.title ? { title: clip(e.title, LIMITS.title) } : {}),
+    ...(e.description ? { description: clip(e.description, LIMITS.description) } : {}),
+    ...(e.author ? { author: { ...e.author, name: clip(e.author.name, LIMITS.author) } } : {}),
+    ...(e.footer ? { footer: { ...e.footer, text: clip(e.footer.text, LIMITS.footer) } } : {}),
+  };
+}
+
+function clip(s: string, max: number): string {
+  return s.length <= max ? s : s.slice(0, max - 1) + '…';
 }

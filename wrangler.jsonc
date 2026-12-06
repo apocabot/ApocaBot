@@ -1,11 +1,20 @@
 // Cloudflare Worker configuration. Top level = dev Worker (paired with the dev Discord app).
 // Production lives under env.production and is only deployed deliberately (see CLAUDE.md).
+// Production needs its own d1_databases entry before its first deploy (Phase 6).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "apocabot-dev",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "apocabot-dev",
+      "database_id": "113f7b8b-4999-4670-87c9-a3b9438c7646",
+      "migrations_dir": "migrations",
+    },
+  ],
   "env": {
     "production": {
       "name": "apocabot",

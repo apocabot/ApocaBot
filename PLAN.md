@@ -159,22 +159,39 @@ makes that easy to filter.
 - [x] Write `scripts/register-commands.ts` (guild-scoped for dev, global for prod)
 - [x] `/roll` with a dice parser and full unit tests (tested locally; live test waits on the server below)
 - [x] GitHub Actions CI
-- [ ] Fill in `.dev.vars`; `npm run deploy`; `npx wrangler secret put DISCORD_PUBLIC_KEY`
-- [ ] Set the dev app's Interactions Endpoint URL to `https://apocabot-dev.<subdomain>.workers.dev/interactions`
-- [ ] Install the dev app in the test server (needs Manage Server); `npm run register:dev`; try `/roll`
+- [x] Fill in `.dev.vars`; `npm run deploy`; `npx wrangler secret put DISCORD_PUBLIC_KEY`
+- [x] Set the dev app's Interactions Endpoint URL to `https://apocabot-dev.apocabot-dev.workers.dev/interactions`
+- [x] Install the dev app in the test server; `npm run register:dev`; `/roll` works live
 
 ### Phase 2: Game data pipeline, with Dungeon World as the pilot
 
-- [ ] Create the D1 database and add its binding to `wrangler.jsonc`
+- [x] Create the D1 database (`apocabot-dev`) and add its binding to `wrangler.jsonc`
+- [x] zod schema for game YAML (`schema/game.schema.ts`); `build-games.ts` validates with line
+      numbers and plain-language errors, and generates `src/generated/games.ts` (git-ignored, rebuilt
+      by npm pre-hooks)
+- [x] `convert-legacy.ts`: v1 menus become categories, `moveRoll` becomes a rolled move
+      (`num` → `plain`, `stat` → `choose`, `faction` → `{ choose: faction }`), `damage` becomes
+      `{ dice: dam }`, and any other handler is reported as needing a feature module. It prints a
+      review list (leftover `!commands`, moves missing from menus) and won't overwrite a reviewed
+      file without `--force`.
+- [x] Hand-review `games/dungeon-world.yaml`. Fixed: Manage Provisions rolled +INT but says +WIS
+      (v1 bug), the three empty journey-job texts, the `!quarter` alias that never worked, XP max
+      (Level + 7), HP floor 0, typos, title case, leftover `!camp`/`!hunker`/`!aid` text. Added CC-BY
+      credits.
+- [x] D1 migration 0001: campaigns, campaign_channels, characters (with `version` for optimistic
+      concurrency), character_items
+- [x] `/game set|info`, `/move` (autocomplete for names and stats, `bonus`, `stat`),
+      `/character new|show|rename`, `/stat set|shift`, and `/roll` with stats
+- [x] Deployed to dev; migration applied remotely; commands registered in the test server
+- [ ] Play-test in the test server (see "Phase 2 play-test" below)
 
-- [ ] zod schema for game YAML; `build-games.ts` generates `src/generated/games.ts`
-- [ ] `convert-legacy.ts`: load `legacy/moves/*.js` with stub modules for `functions/*`, `general`
-      and `mungu` (loading the real ones tries to connect to Mongo), then write the YAML. Map
-      `functions.moveRoll` to a rolled move, `return this.text` to a text move, and anything else to
-      a feature reference.
-- [ ] Hand-review `games/dungeon-world.yaml`
-- [ ] D1 migration 0001: campaigns, channels, characters, items
-- [ ] `/game`, `/move` (autocomplete), `/character`, `/stat`
+#### Phase 2 play-test
+
+1. `/game set game:Dungeon World`, then `/character new name:<anything>`
+2. `/stat set values:str+2 dex+1 con-1 dam d8 hp 19`, then `/stat shift changes:hp-5 xp+1`
+3. `/move` with `hack`, `defy` (+ `stat`), `dam` (+ `bonus: +1d4`) and `end of session`
+4. `/roll dice:1d8+str`, `/character show` (private) and `/character show share:True`
+5. Note anything that reads wrong; text fixes go in `games/dungeon-world.yaml`
 
 ### Phase 3: Shared features
 
@@ -225,12 +242,17 @@ Each game gets its YAML converted and reviewed, and its feature modules built an
 
 ## Decision log
 
-| Date       | Decision                                                                                                                                                                           |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-06 | Rewrite rather than port. Slash commands over the HTTP interactions endpoint, on Cloudflare Workers and D1, in TypeScript.                                                         |
-| 2026-12-06 | Game content moves to YAML; code is shared, and game mechanics become opt-in feature modules.                                                                                      |
-| 2026-12-06 | Dump MongoDB before the rebuild starts; migrate from the dump at cutover.                                                                                                          |
-| 2026-12-06 | v2 work happens on the `rebuild/v2` branch; v1 is preserved at tag `v1-final`.                                                                                                     |
-| 2026-12-06 | Phase 1 tooling: TypeScript 6.0 (typescript-eslint doesn't support 7 yet), Vitest 5 with `@cloudflare/vitest-plugin` (the old `vitest-pool-workers` is deprecated), Node 24 in CI. |
-| 2026-12-06 | `/roll` keeps v1's limits (200 dice, 2000 sides) and shows the PbtA outcome band only for a plain 2d6 roll plus modifiers.                                                         |
-| 2026-12-06 | Dump taken: 4527 documents in `userData` (about 4526 channels plus the `COUNTER` doc).                                                                                             |
+| Date       | Decision                                                                                                                                                                                                                                                                                                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-06 | Rewrite rather than port. Slash commands over the HTTP interactions endpoint, on Cloudflare Workers and D1, in TypeScript.                                                                                                                                                                                                                                          |
+| 2026-12-06 | Game content moves to YAML; code is shared, and game mechanics become opt-in feature modules.                                                                                                                                                                                                                                                                       |
+| 2026-12-06 | Dump MongoDB before the rebuild starts; migrate from the dump at cutover.                                                                                                                                                                                                                                                                                           |
+| 2026-12-06 | v2 work happens on the `rebuild/v2` branch; v1 is preserved at tag `v1-final`.                                                                                                                                                                                                                                                                                      |
+| 2026-12-06 | Game YAML: `roll:` is a stat id, `choose`, `{ choose: group }`, `plain` or `{ dice: expr }`. Stat types are `modifier`, `counter`, `track` (`max` may be another stat plus a constant) and `die`. A game-level `critical: always\|advanced` decides whether 12+ replaces 10+ (Uncharted Worlds) or is shown as an advanced-move note (Apocalypse World and others). |
+| 2026-12-06 | `/stat set` and `/stat shift` take free text (`str+1 hp 19 dam d8`) rather than one option per stat, to keep v1's quick setup. `set` rejects out-of-range values; `shift` clamps and says so.                                                                                                                                                                       |
+| 2026-12-06 | `/game set` on a channel that already has a campaign starts a new campaign. The old one and its characters stay in the database (v1 deleted them).                                                                                                                                                                                                                  |
+| 2026-12-06 | Character writes use a `version` column (optimistic concurrency, 3 attempts), so simultaneous commands can't overwrite each other.                                                                                                                                                                                                                                  |
+| 2026-12-06 | `/move` without a character still shows the move text, with a hint, instead of an error.                                                                                                                                                                                                                                                                            |
+| 2026-12-06 | Phase 1 tooling: TypeScript 6.0 (typescript-eslint doesn't support 7 yet), Vitest 5 with `@cloudflare/vitest-plugin` (the old `vitest-pool-workers` is deprecated), Node 24 in CI.                                                                                                                                                                                  |
+| 2026-12-06 | `/roll` keeps v1's limits (200 dice, 2000 sides) and shows the PbtA outcome band only for a plain 2d6 roll plus modifiers.                                                                                                                                                                                                                                          |
+| 2026-12-06 | Dump taken: 4527 documents in `userData` (about 4526 channels plus the `COUNTER` doc).                                                                                                                                                                                                                                                                              |

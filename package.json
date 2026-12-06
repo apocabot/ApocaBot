@@ -16,7 +16,17 @@
     "types": "wrangler types",
     "register:dev": "tsx --env-file=.dev.vars scripts/register-commands.ts --guild",
     "register:global": "tsx --env-file=.dev.vars scripts/register-commands.ts --global",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm test"
+    "check": "npm run build:games -- --check && npm run typecheck && npm run lint && npm run format:check && npm test",
+    "build:games": "tsx scripts/build-games.ts",
+    "predev": "npm run build:games --silent",
+    "pretest": "npm run build:games --silent",
+    "pretypecheck": "npm run build:games --silent",
+    "predeploy": "npm run build:games --silent",
+    "preregister:dev": "npm run build:games --silent",
+    "preregister:global": "npm run build:games --silent",
+    "convert": "tsx scripts/convert-legacy.ts",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:dev": "wrangler d1 migrations apply DB --remote"
   },
   "engines": {
     "node": ">=22"
@@ -32,7 +42,9 @@
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2",
-    "wrangler": "^4.171.0"
+    "wrangler": "^4.171.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
   },
   "allowScripts": {
     "esbuild@0.28.1": true,

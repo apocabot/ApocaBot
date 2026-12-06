@@ -4,3 +4,4 @@ node_modules
 .wrangler/
 dumps/
 *.archive.gz
+src/generated/
