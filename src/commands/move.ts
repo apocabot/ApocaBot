@@ -2,14 +2,27 @@ import {
   ApplicationCommandOptionType,
   ApplicationIntegrationType,
   InteractionContextType,
+  type APIInteraction,
 } from 'discord-api-types/v10';
-import { cryptoRng, describeRoll, formatExpression, type Rng } from '../engine/dice.js';
-import { NoCharacterError, resolveMove, type Band, type MoveResult } from '../engine/moves.js';
+import { getCustomMove, listCustomMoves } from '../db/customMoves.js';
+import { buttonRow, customId } from '../discord/components.js';
 import { parseOptions } from '../discord/options.js';
 import { reply } from '../discord/util.js';
+import { cryptoRng, describeRoll, formatExpression, type Rng } from '../engine/dice.js';
+import {
+  NoCharacterError,
+  resolveCustomMove,
+  resolveMove,
+  type Band,
+  type CustomMove,
+  type MoveInput,
+  type MoveResult,
+} from '../engine/moves.js';
+import type { AppEnv } from '../env.js';
 import { UserError } from '../errors.js';
 import { choosableStats, findMove, searchMoves, type Game, type Move } from '../games/index.js';
-import { findTable, myCharacter, requireTable, speaker } from './context.js';
+import { slugify } from './customMove.js';
+import { findTable, myCharacter, requireTable, speaker, type Table } from './context.js';
 import type { Command } from './types.js';
 
 export const BAND_LABELS: Record<Band, string> = {
@@ -19,11 +32,23 @@ export const BAND_LABELS: Record<Band, string> = {
   miss: '6− · Miss',
 };
 
+/** Autocomplete values for custom moves carry this prefix; game move values are plain ids. */
+const CUSTOM = 'custom:';
+
+interface MoveRequest {
+  /** A game move id, "custom:<slug>", or whatever the player typed. */
+  ref: string;
+  stat?: string;
+  bonus?: string;
+}
+
+type Found = { kind: 'game'; move: Move } | { kind: 'custom'; move: CustomMove };
+
 export function makeMoveCommand(rng: Rng = cryptoRng): Command {
   return {
     definition: {
       name: 'move',
-      description: "Look up or roll one of your game's moves",
+      description: "Look up or roll one of your game's moves, or a custom move",
       options: [
         {
           type: ApplicationCommandOptionType.String,
@@ -51,50 +76,19 @@ export function makeMoveCommand(rng: Rng = cryptoRng): Command {
       contexts: [InteractionContextType.Guild],
     },
 
-    async execute({ interaction, env }) {
+    execute({ interaction, env }) {
       const opts = parseOptions(interaction.data.options);
-      const table = await requireTable(interaction, env);
-      const { game } = table;
-      const query = opts.string('name') ?? '';
-      const move = findMove(game, query) ?? searchMoves(game, query, 1)[0];
-      if (!move) throw new UserError(`${game.name} has no move matching \`${query}\`.`);
-
-      const character = await myCharacter(interaction, env, table);
-      let result: MoveResult;
-      let hint: string | undefined;
-      try {
-        result = resolveMove(
-          game,
-          move,
-          { stats: character?.stats, chosenStat: opts.string('stat'), bonus: opts.string('bonus') },
-          rng,
-        );
-      } catch (e) {
-        if (!(e instanceof NoCharacterError)) throw e;
-        result = { kind: 'text' };
-        hint = 'To roll this move, create a character with `/character new`.';
-      }
-
-      const parts = [move.text];
-      if (hint) parts.push('', `*${hint}*`);
-      if (result.kind === 'dice') {
-        parts.push('', `🎲 ${describeRoll(result.roll)} = **${result.roll.total}**`);
-      } else if (result.kind === 'banded') {
-        parts.push(
-          '',
-          `🎲 ${describeRoll(result.roll)} = **${result.roll.total}**`,
-          `**${BAND_LABELS[result.band]}**`,
-          result.outcome,
-        );
-        if (result.advancedNote) parts.push('', `**12+, if you've advanced this move:** ${result.advancedNote}`);
-      }
-      return reply({
-        author: { name: speaker(interaction, character) },
-        title: result.kind === 'dice' ? `${move.name} (${formatExpression(result.expression)})` : move.name,
-        description: parts.join('\n'),
-        ...(game.icon ? { thumbnail: { url: game.icon } } : {}),
-        footer: { text: game.name },
+      return runMove(interaction, env, rng, {
+        ref: opts.string('name') ?? '',
+        stat: opts.string('stat'),
+        bonus: opts.string('bonus'),
       });
+    },
+
+    /** "Roll this move": the clicker rolls the same move with the same stat and bonus. */
+    button({ interaction, env, payload }) {
+      const [ref = '', stat = '', bonus = ''] = payload.split('|');
+      return runMove(interaction, env, rng, { ref, stat: stat || undefined, bonus: bonus || undefined });
     },
 
     async autocomplete({ interaction, env }) {
@@ -103,12 +97,81 @@ export function makeMoveCommand(rng: Rng = cryptoRng): Command {
       if (!table) return [];
       const typed = opts.string(opts.focused ?? '') ?? '';
       if (opts.focused === 'stat') {
-        const move = findMove(table.game, opts.string('name') ?? '');
-        return statChoices(table.game, move, typed);
+        const found = await findAny(env, table, opts.string('name') ?? '');
+        return statChoices(table.game, found?.kind === 'game' ? found.move : undefined, typed);
       }
-      return searchMoves(table.game, typed).map((m) => ({ name: moveLabel(table.game, m), value: m.id }));
+      const t = typed.toLowerCase();
+      const customs = (await listCustomMoves(env.DB, table.campaign.id))
+        .filter((m) => m.name.toLowerCase().includes(t))
+        .map((m) => ({ name: `${m.name} · Custom`.slice(0, 100), value: `${CUSTOM}${m.slug}` }));
+      const moves = searchMoves(table.game, typed).map((m) => ({ name: moveLabel(table.game, m), value: m.id }));
+      return [...customs, ...moves].slice(0, 25);
     },
   };
+}
+
+async function runMove(interaction: APIInteraction, env: AppEnv, rng: Rng, req: MoveRequest) {
+  const table = await requireTable(interaction, env);
+  const { game } = table;
+  const found = await findAny(env, table, req.ref);
+  if (!found)
+    throw new UserError(`${game.name} has no move matching \`${req.ref}\`, and there's no custom move by that name.`);
+
+  const character = await myCharacter(interaction, env, table);
+  const input: MoveInput = { stats: character?.stats, chosenStat: req.stat, bonus: req.bonus };
+  let result: MoveResult;
+  let hint: string | undefined;
+  try {
+    result =
+      found.kind === 'game'
+        ? resolveMove(game, found.move, input, rng)
+        : resolveCustomMove(game, found.move, input, rng);
+  } catch (e) {
+    if (!(e instanceof NoCharacterError)) throw e;
+    result = { kind: 'text' };
+    hint = 'To roll this move, create a character with `/character new`.';
+  }
+
+  const move = found.move;
+  const parts = [move.text];
+  if (hint) parts.push('', `*${hint}*`);
+  if (result.kind !== 'text') parts.push('', `🎲 ${describeRoll(result.roll)} = **${result.roll.total}**`);
+  if (result.kind === 'banded') {
+    parts.push(`**${BAND_LABELS[result.band]}**`);
+    if (result.outcome) parts.push(result.outcome);
+    if (result.advancedNote) parts.push('', `**12+, if you've advanced this move:** ${result.advancedNote}`);
+  }
+
+  const ref = found.kind === 'game' ? found.move.id : `${CUSTOM}${found.move.slug}`;
+  const button =
+    result.kind === 'text'
+      ? undefined
+      : buttonRow('Roll this move', customId('move', 'roll', [ref, req.stat ?? '', req.bonus ?? ''].join('|')));
+  return reply(
+    {
+      author: { name: speaker(interaction, character) },
+      title: result.kind === 'dice' ? `${move.name} (${formatExpression(result.expression)})` : move.name,
+      description: parts.join('\n'),
+      ...(game.icon ? { thumbnail: { url: game.icon } } : {}),
+      footer: { text: found.kind === 'custom' ? `${game.name} · Custom move` : game.name },
+    },
+    button ? { components: [button] } : {},
+  );
+}
+
+/** Resolves a move reference: autocomplete value, game move id, custom move name, or search. */
+async function findAny(env: AppEnv, table: Table, ref: string): Promise<Found | null> {
+  const { game, campaign } = table;
+  if (ref.startsWith(CUSTOM)) {
+    const custom = await getCustomMove(env.DB, campaign.id, ref.slice(CUSTOM.length));
+    return custom ? { kind: 'custom', move: custom } : null;
+  }
+  const exact = findMove(game, ref);
+  if (exact) return { kind: 'game', move: exact };
+  const custom = slugify(ref) ? await getCustomMove(env.DB, campaign.id, slugify(ref)) : null;
+  if (custom) return { kind: 'custom', move: custom };
+  const searched = searchMoves(game, ref, 1)[0];
+  return searched ? { kind: 'game', move: searched } : null;
 }
 
 function moveLabel(game: Game, move: Move): string {
@@ -117,10 +180,8 @@ function moveLabel(game: Game, move: Move): string {
 }
 
 function statChoices(game: Game, move: Move | undefined, typed: string) {
-  const candidates =
-    move && choosableStats(game, move).length
-      ? choosableStats(game, move)
-      : game.stats.filter((s) => s.type === 'modifier');
+  const choosable = move ? choosableStats(game, move) : [];
+  const candidates = choosable.length ? choosable : game.stats.filter((s) => s.type === 'modifier');
   const t = typed.toLowerCase();
   return candidates
     .filter((s) => s.id.startsWith(t) || s.label.toLowerCase().startsWith(t))

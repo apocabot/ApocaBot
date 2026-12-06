@@ -92,3 +92,41 @@ export function textOf(res: any): string {
 }
 
 export const isPrivate = (res: any) => res.data.flags === 64;
+
+/** Click a button with the given custom_id. */
+export async function click(who: Who, customId: string): Promise<any> {
+  const interaction = {
+    ...base(who),
+    type: InteractionType.MessageComponent,
+    data: { component_type: 2, custom_id: customId },
+    message: { id: 'm1' },
+  };
+  return handleInteraction(interaction as any, appEnv());
+}
+
+/** Submit a modal as Discord sends it: Label components wrapping text inputs. */
+export async function submit(who: Who, customId: string, values: Record<string, string>): Promise<any> {
+  const interaction = {
+    ...base(who),
+    type: InteractionType.ModalSubmit,
+    data: {
+      custom_id: customId,
+      components: Object.entries(values).map(([id, value]) => ({
+        type: 18,
+        component: { type: 4, custom_id: id, value },
+      })),
+    },
+  };
+  return handleInteraction(interaction as any, appEnv());
+}
+
+/** The custom_id of the first button on a response, if any. */
+export const buttonId = (res: any): string | undefined => res.data.components?.[0]?.components?.[0]?.custom_id;
+
+/** A fresh Dungeon World table with a character for `user`. */
+export async function dwTableWithCharacter(user = 'u1', name = 'Bambino') {
+  const who = { channel: newChannel(), user };
+  await run(who, 'game', 'set', { game: 'dungeon-world' });
+  await run(who, 'character', 'new', { name });
+  return who;
+}

@@ -3,6 +3,8 @@ import type {
   APIApplicationCommandOptionChoice,
   APIChatInputApplicationCommandInteraction,
   APIInteractionResponse,
+  APIMessageComponentInteraction,
+  APIModalSubmitInteraction,
   RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from 'discord-api-types/v10';
 import type { AppEnv } from '../env.js';
@@ -17,10 +19,24 @@ export interface AutocompleteContext {
   env: AppEnv;
 }
 
+/** A button click or modal submission, routed by the "<command>:<action>:<payload>" custom_id. */
+export interface ComponentContext<I> {
+  interaction: I;
+  env: AppEnv;
+  action: string;
+  payload: string;
+}
+
+type Response = APIInteractionResponse | Promise<APIInteractionResponse>;
+
 export interface Command {
   /** Sent to Discord by scripts/register-commands.ts. */
   definition: RESTPostAPIChatInputApplicationCommandsJSONBody;
-  execute(ctx: CommandContext): APIInteractionResponse | Promise<APIInteractionResponse>;
+  execute(ctx: CommandContext): Response;
   /** Suggestions for options declared with `autocomplete: true`. At most 25. */
   autocomplete?(ctx: AutocompleteContext): Promise<APIApplicationCommandOptionChoice[]>;
+  /** Button clicks on messages this command sent. */
+  button?(ctx: ComponentContext<APIMessageComponentInteraction>): Response;
+  /** Submissions of modals this command opened. */
+  modal?(ctx: ComponentContext<APIModalSubmitInteraction>): Response;
 }

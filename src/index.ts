@@ -7,6 +7,7 @@ import {
   type APIInteractionResponse,
 } from 'discord-api-types/v10';
 import { commandsByName } from './commands/index.js';
+import { parseCustomId } from './discord/components.js';
 import { ephemeral } from './discord/util.js';
 import { verifyDiscordRequest } from './discord/verify.js';
 import { requireBindings, type AppEnv } from './env.js';
@@ -27,36 +28,60 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 export async function handleInteraction(interaction: APIInteraction, env: AppEnv): Promise<APIInteractionResponse> {
-  if (interaction.type === InteractionType.Ping) return { type: InteractionResponseType.Pong };
+  switch (interaction.type) {
+    case InteractionType.Ping:
+      return { type: InteractionResponseType.Pong };
 
-  if (interaction.type === InteractionType.ApplicationCommandAutocomplete) {
-    const command = commandsByName.get(interaction.data.name);
-    let choices: APIApplicationCommandOptionChoice[] = [];
-    try {
-      choices = (await command?.autocomplete?.({ interaction, env })) ?? [];
-    } catch (e) {
-      console.error(`/${interaction.data.name} autocomplete failed`, e);
+    case InteractionType.ApplicationCommandAutocomplete: {
+      const command = commandsByName.get(interaction.data.name);
+      let choices: APIApplicationCommandOptionChoice[] = [];
+      try {
+        choices = (await command?.autocomplete?.({ interaction, env })) ?? [];
+      } catch (e) {
+        console.error(`/${interaction.data.name} autocomplete failed`, e);
+      }
+      return {
+        type: InteractionResponseType.ApplicationCommandAutocompleteResult,
+        data: { choices: choices.slice(0, 25) },
+      };
     }
-    return {
-      type: InteractionResponseType.ApplicationCommandAutocompleteResult,
-      data: { choices: choices.slice(0, 25) },
-    };
-  }
 
-  if (
-    interaction.type === InteractionType.ApplicationCommand &&
-    interaction.data.type === ApplicationCommandType.ChatInput
-  ) {
-    const command = commandsByName.get(interaction.data.name);
-    if (!command) return ephemeral(`I don't know the command \`/${interaction.data.name}\` yet.`);
-    try {
-      return await command.execute({ interaction: { ...interaction, data: interaction.data }, env });
-    } catch (e) {
-      if (e instanceof UserError) return ephemeral(e.message);
-      console.error(`/${interaction.data.name} failed`, e);
-      return ephemeral('Something went wrong running that command. It has been logged.');
+    case InteractionType.ApplicationCommand: {
+      const data = interaction.data;
+      if (data.type !== ApplicationCommandType.ChatInput) break;
+      const chatInput = { ...interaction, data };
+      const command = commandsByName.get(data.name);
+      if (!command) return ephemeral(`I don't know the command \`/${data.name}\` yet.`);
+      return guard(`/${data.name}`, () => command.execute({ interaction: chatInput, env }));
+    }
+
+    case InteractionType.MessageComponent:
+    case InteractionType.ModalSubmit: {
+      const { command: name, action, payload } = parseCustomId(interaction.data.custom_id);
+      const command = commandsByName.get(name);
+      const label = `${name}:${action}`;
+      if (interaction.type === InteractionType.MessageComponent && command?.button) {
+        return guard(label, () => command.button!({ interaction, env, action, payload }));
+      }
+      if (interaction.type === InteractionType.ModalSubmit && command?.modal) {
+        return guard(label, () => command.modal!({ interaction, env, action, payload }));
+      }
+      return ephemeral('That button or form is no longer supported.');
     }
   }
-
   return ephemeral("I can't handle that kind of interaction yet.");
+}
+
+/** Runs a handler, turning UserErrors into private replies and logging anything else. */
+async function guard(
+  label: string,
+  run: () => APIInteractionResponse | Promise<APIInteractionResponse>,
+): Promise<APIInteractionResponse> {
+  try {
+    return await run();
+  } catch (e) {
+    if (e instanceof UserError) return ephemeral(e.message);
+    console.error(`${label} failed`, e);
+    return ephemeral('Something went wrong running that command. It has been logged.');
+  }
 }

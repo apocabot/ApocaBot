@@ -1,0 +1,106 @@
+/**
+ * Gear and notes: ordered lists on a character. Positions are kept dense (1..n) so players can
+ * refer to items by the number they see. Multi-step changes run in one D1 batch (a transaction).
+ */
+import { UserError } from '../errors.js';
+
+export type ItemKind = 'gear' | 'note';
+
+export interface Item {
+  id: number;
+  position: number;
+  text: string;
+}
+
+export const MAX_ITEMS = 50;
+
+export async function listItems(db: D1Database, characterId: number, kind: ItemKind): Promise<Item[]> {
+  const { results } = await db
+    .prepare('SELECT id, position, text FROM character_items WHERE character_id = ? AND kind = ? ORDER BY position')
+    .bind(characterId, kind)
+    .all<Item>();
+  return results;
+}
+
+export async function addItem(db: D1Database, characterId: number, kind: ItemKind, text: string): Promise<Item> {
+  const item = await db
+    .prepare(
+      `INSERT INTO character_items (character_id, kind, position, text)
+       SELECT ?1, ?2, COALESCE(MAX(position), 0) + 1, ?3 FROM character_items WHERE character_id = ?1 AND kind = ?2
+       HAVING COUNT(*) < ?4
+       RETURNING id, position, text`,
+    )
+    .bind(characterId, kind, text, MAX_ITEMS)
+    .first<Item>();
+  if (!item) throw new UserError(`That list is full (${MAX_ITEMS} entries). Remove something first.`);
+  return item;
+}
+
+export async function removeItem(db: D1Database, characterId: number, kind: ItemKind, position: number): Promise<Item> {
+  const item = await requireItem(db, characterId, kind, position);
+  await db.batch([
+    db.prepare('DELETE FROM character_items WHERE id = ?').bind(item.id),
+    db
+      .prepare(
+        'UPDATE character_items SET position = position - 1 WHERE character_id = ? AND kind = ? AND position > ?',
+      )
+      .bind(characterId, kind, position),
+  ]);
+  return item;
+}
+
+export async function editItem(
+  db: D1Database,
+  characterId: number,
+  kind: ItemKind,
+  position: number,
+  text: string,
+): Promise<Item> {
+  const item = await requireItem(db, characterId, kind, position);
+  await db.prepare('UPDATE character_items SET text = ? WHERE id = ?').bind(text, item.id).run();
+  return { ...item, text };
+}
+
+/** Moves the item at `from` to `to`; the items in between shift by one. */
+export async function moveItem(
+  db: D1Database,
+  characterId: number,
+  kind: ItemKind,
+  from: number,
+  to: number,
+): Promise<Item> {
+  const item = await requireItem(db, characterId, kind, from);
+  const count = (await listItems(db, characterId, kind)).length;
+  if (to < 1 || to > count) throw new UserError(`Pick a position from 1 to ${count}.`);
+  if (from === to) return item;
+  const [lo, hi, delta] = from < to ? [from + 1, to, -1] : [to, from - 1, 1];
+  await db.batch([
+    db
+      .prepare(
+        'UPDATE character_items SET position = position + ? WHERE character_id = ? AND kind = ? AND position BETWEEN ? AND ?',
+      )
+      .bind(delta, characterId, kind, lo, hi),
+    db.prepare('UPDATE character_items SET position = ? WHERE id = ?').bind(to, item.id),
+  ]);
+  return { ...item, position: to };
+}
+
+export async function clearItems(db: D1Database, characterId: number, kind: ItemKind): Promise<number> {
+  const { meta } = await db
+    .prepare('DELETE FROM character_items WHERE character_id = ? AND kind = ?')
+    .bind(characterId, kind)
+    .run();
+  return meta.changes;
+}
+
+async function requireItem(db: D1Database, characterId: number, kind: ItemKind, position: number): Promise<Item> {
+  const item = await db
+    .prepare('SELECT id, position, text FROM character_items WHERE character_id = ? AND kind = ? AND position = ?')
+    .bind(characterId, kind, position)
+    .first<Item>();
+  if (item) return item;
+  const count = (await listItems(db, characterId, kind)).length;
+  throw new UserError(
+    count ? `There's no number ${position}. Pick a number from 1 to ${count}.` : 'That list is empty.',
+  );
+}

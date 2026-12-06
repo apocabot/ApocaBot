@@ -1,6 +1,8 @@
 import {
   InteractionResponseType,
   MessageFlags,
+  type APIActionRowComponent,
+  type APIButtonComponent,
   type APIEmbed,
   type APIInteraction,
   type APIInteractionResponseChannelMessageWithSource,
@@ -12,7 +14,10 @@ const LIMITS = { title: 256, description: 4096, author: 256, footer: 2048, conte
 
 export function reply(
   embed: APIEmbed,
-  { private: isPrivate = false } = {},
+  {
+    private: isPrivate = false,
+    components,
+  }: { private?: boolean; components?: APIActionRowComponent<APIButtonComponent>[] } = {},
 ): APIInteractionResponseChannelMessageWithSource {
   return {
     type: InteractionResponseType.ChannelMessageWithSource,
@@ -20,6 +25,7 @@ export function reply(
       embeds: [{ color: EMBED_COLOR, ...clipEmbed(embed) }],
       allowed_mentions: { parse: [] },
       ...(isPrivate ? { flags: MessageFlags.Ephemeral } : {}),
+      ...(components?.length ? { components } : {}),
     },
   };
 }

@@ -53,6 +53,12 @@ npx wrangler deploy --env production   # production: only when a person explicit
   `requireMyCharacter`. They throw `UserError`, which the router turns into a private reply.
   Throw `UserError` for anything the player should read, and plain `Error` for bugs.
 - `src/env.ts`: `AppEnv`, the `Env` with `DB` guaranteed. Commands take `AppEnv`.
+- Buttons and modals: `src/discord/components.ts` builds them. The `custom_id` is
+  `<command>:<action>:<payload>` (100 characters max), and the router calls that command's `button`
+  or `modal` handler. Put everything the handler needs in the payload; don't keep server-side
+  state. Modals use Label components (action rows in modals are deprecated). A failed modal closes
+  the form, so return the player's input in the error (see `customMove.ts`).
+- Tests: `click(...)` and `submit(...)` in `test/helpers.ts` drive buttons and modals.
 - Tests: `test/helpers.ts` has `run(...)` and `autocomplete(...)` to drive commands against a real
   local D1 (migrations applied in `test/setup.ts`). Use `newChannel()` so tests don't share
   campaigns.

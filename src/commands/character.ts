@@ -3,12 +3,25 @@ import {
   ApplicationIntegrationType,
   InteractionContextType,
 } from 'discord-api-types/v10';
-import { createCharacter, getCharacter, updateCharacter } from '../db/characters.js';
+import { createCharacter, getCharacter, updateCharacter, type Character } from '../db/characters.js';
+import { listItems } from '../db/items.js';
+import { customId, modal, modalValues } from '../discord/components.js';
 import { parseOptions, userId } from '../discord/options.js';
 import { ephemeral, reply } from '../discord/util.js';
 import { UserError } from '../errors.js';
-import { defaultStats, renderSheet } from '../engine/sheet.js';
-import { myCharacter, requireTable, statExample } from './context.js';
+import {
+  applySet,
+  defaultStats,
+  describeChange,
+  parseAssignments,
+  renderSheet,
+  signed,
+  statValue,
+  type Change,
+} from '../engine/sheet.js';
+import type { Game } from '../games/index.js';
+import { myCharacter, requireMyCharacter, requireTable, statExample } from './context.js';
+import { renderItems } from './items.js';
 import type { Command } from './types.js';
 
 const nameOption = {
@@ -48,6 +61,11 @@ export const characterCommand: Command = {
       },
       {
         type: ApplicationCommandOptionType.Subcommand,
+        name: 'edit',
+        description: 'Edit your name and all your stats in a form',
+      },
+      {
+        type: ApplicationCommandOptionType.Subcommand,
         name: 'rename',
         description: 'Rename your character',
         options: [nameOption],
@@ -79,6 +97,21 @@ export const characterCommand: Command = {
       });
     }
 
+    if (opts.subcommand === 'edit') {
+      const character = await requireMyCharacter(interaction, env, table);
+      return modal(customId('character', 'edit'), `Edit ${character.name}`, [
+        { id: 'name', label: 'Name', required: true, maxLength: 80, value: character.name },
+        {
+          id: 'stats',
+          label: 'Stats',
+          description: `One per line: stat and value. Stats: ${game.stats.map((s) => s.id).join(', ')}`,
+          paragraph: true,
+          maxLength: 1000,
+          value: statLines(game, character),
+        },
+      ]);
+    }
+
     if (opts.subcommand === 'rename') {
       const name = (opts.string('name') ?? '').trim();
       if (!name) throw new UserError('Give your character a name.');
@@ -88,7 +121,7 @@ export const characterCommand: Command = {
     }
 
     // show
-    const target = opts.user('player') ?? userId(interaction);
+    const target = opts.id('player') ?? userId(interaction);
     const character = await getCharacter(env.DB, campaign.id, target);
     if (!character) {
       return ephemeral(
@@ -97,9 +130,53 @@ export const characterCommand: Command = {
           : `<@${target}> doesn't have a character in this channel's campaign.`,
       );
     }
+    const [gear, notes] = await Promise.all([
+      listItems(env.DB, character.id, 'gear'),
+      listItems(env.DB, character.id, 'note'),
+    ]);
+    const sections = [renderSheet(game, character.stats)];
+    if (gear.length) sections.push(`**Gear**\n${renderItems(gear)}`);
+    if (notes.length) sections.push(`**Notes**\n${renderItems(notes)}`);
     return reply(
-      { title: character.name, description: renderSheet(game, character.stats), footer: { text: game.name } },
+      { title: character.name, description: sections.join('\n\n'), footer: { text: game.name } },
       { private: !opts.boolean('share') },
     );
   },
+
+  async modal({ interaction, env }) {
+    const values = modalValues(interaction.data);
+    const table = await requireTable(interaction, env);
+    const name = (values.get('name') ?? '').trim();
+    if (!name) throw new UserError('Give your character a name.');
+    const statsText = (values.get('stats') ?? '').trim();
+    const assignments = statsText ? parseAssignments(statsText) : [];
+
+    const updated = await updateCharacter<Change[]>(env.DB, table.campaign.id, userId(interaction), (c) => {
+      const applied = applySet(table.game, c.stats, assignments);
+      return { name, stats: applied.values, result: applied.changes };
+    });
+    if (!updated) throw new UserError("You don't have a character here yet. Create one with `/character new`.");
+
+    const { before, after, result } = updated;
+    const lines = result
+      .filter((c) => c.from !== c.to)
+      .map((c) => describeChange(table.game, c, before.stats, after.stats));
+    if (before.name !== after.name) lines.unshift(`**Name:** ${before.name} → ${after.name}`);
+    return reply({
+      author: { name: after.name },
+      description: lines.length ? lines.join('\n') : 'No changes.',
+      footer: { text: table.game.name },
+    });
+  },
 };
+
+/** The character's stats as editable "id value" lines (unset dice are left out). */
+function statLines(game: Game, character: Character): string {
+  return game.stats
+    .flatMap((s) => {
+      const v = statValue(game, character.stats, s.id);
+      if (v === undefined || v === '') return [];
+      return [`${s.id} ${s.type === 'modifier' && typeof v === 'number' ? signed(v) : v}`];
+    })
+    .join('\n');
+}

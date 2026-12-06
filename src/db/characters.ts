@@ -25,7 +25,7 @@ export async function getCharacter(db: D1Database, campaignId: number, userId: s
   return row ? fromRow(row) : null;
 }
 
-/** Create the player's character, replacing any existing one in this campaign. */
+/** Create the player's character, replacing any existing one (and its gear and notes) in this campaign. */
 export async function createCharacter(
   db: D1Database,
   campaignId: number,
@@ -33,7 +33,12 @@ export async function createCharacter(
   name: string,
   stats: StatValues,
 ): Promise<Character> {
-  const row = await db
+  const clearItems = db
+    .prepare(
+      'DELETE FROM character_items WHERE character_id IN (SELECT id FROM characters WHERE campaign_id = ? AND user_id = ?)',
+    )
+    .bind(campaignId, userId);
+  const upsert = db
     .prepare(
       `INSERT INTO characters (campaign_id, user_id, name, stats) VALUES (?, ?, ?, ?)
        ON CONFLICT (campaign_id, user_id) DO UPDATE SET
@@ -41,9 +46,9 @@ export async function createCharacter(
          version = version + 1, updated_at = unixepoch()
        RETURNING ${COLUMNS}`,
     )
-    .bind(campaignId, userId, name, JSON.stringify(stats))
-    .first<Row>();
-  return fromRow(row!);
+    .bind(campaignId, userId, name, JSON.stringify(stats));
+  const [, inserted] = await db.batch<Row>([clearItems, upsert]);
+  return fromRow(inserted!.results[0]!);
 }
 
 export class ConcurrentUpdateError extends UserError {

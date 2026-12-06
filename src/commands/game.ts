@@ -3,7 +3,7 @@ import {
   ApplicationIntegrationType,
   InteractionContextType,
 } from 'discord-api-types/v10';
-import { countCharacters, startCampaign } from '../db/campaigns.js';
+import { channelsOf, countCharacters, startCampaign } from '../db/campaigns.js';
 import { channelId, parseOptions } from '../discord/options.js';
 import { ephemeral, reply } from '../discord/util.js';
 import { UserError } from '../errors.js';
@@ -82,6 +82,7 @@ export const gameCommand: Command = {
         title: game.name,
         description: [
           `**Characters in this campaign:** ${await countCharacters(env.DB, campaign.id)}`,
+          ...(await linkedChannels(env.DB, campaign.id)),
           '',
           '**Moves** (look them up with `/move`):',
           ...categories,
@@ -96,4 +97,9 @@ export const gameCommand: Command = {
 
 function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+async function linkedChannels(db: D1Database, campaignId: number): Promise<string[]> {
+  const channels = await channelsOf(db, campaignId);
+  return channels.length > 1 ? [`**Channels:** ${channels.map((c) => `<#${c}>`).join(', ')}`] : [];
 }

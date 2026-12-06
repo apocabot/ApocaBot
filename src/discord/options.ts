@@ -10,8 +10,9 @@ export interface ParsedOptions {
   focused: string | undefined;
   string(name: string): string | undefined;
   boolean(name: string): boolean | undefined;
-  /** User options carry the user's id. */
-  user(name: string): string | undefined;
+  integer(name: string): number | undefined;
+  /** User and channel options carry the id. */
+  id(name: string): string | undefined;
 }
 
 /** Flattens a command's options, stepping into a subcommand if there is one. */
@@ -36,7 +37,8 @@ export function parseOptions(
     focused,
     string: (n) => (typeof values.get(n) === 'string' ? (values.get(n) as string) : undefined),
     boolean: (n) => (typeof values.get(n) === 'boolean' ? (values.get(n) as boolean) : undefined),
-    user: (n) => (typeof values.get(n) === 'string' ? (values.get(n) as string) : undefined),
+    integer: (n) => (typeof values.get(n) === 'number' ? (values.get(n) as number) : undefined),
+    id: (n) => (typeof values.get(n) === 'string' ? (values.get(n) as string) : undefined),
   };
 }
 

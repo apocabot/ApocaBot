@@ -56,3 +56,31 @@ export async function startCampaign(
   ]);
   return inserted!.results[0]!;
 }
+
+export async function getCampaign(db: D1Database, id: number): Promise<Campaign | null> {
+  return db.prepare('SELECT id, guild_id, game FROM campaigns WHERE id = ?').bind(id).first<Campaign>();
+}
+
+/** Points this channel at an existing campaign (replacing whatever it played before). */
+export async function linkChannel(db: D1Database, channelId: string, campaignId: number): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO campaign_channels (channel_id, campaign_id) VALUES (?, ?)
+       ON CONFLICT (channel_id) DO UPDATE SET campaign_id = excluded.campaign_id`,
+    )
+    .bind(channelId, campaignId)
+    .run();
+}
+
+/** Detaches the channel from its campaign. The campaign and its characters are kept. */
+export async function unlinkChannel(db: D1Database, channelId: string): Promise<void> {
+  await db.prepare('DELETE FROM campaign_channels WHERE channel_id = ?').bind(channelId).run();
+}
+
+export async function channelsOf(db: D1Database, campaignId: number): Promise<string[]> {
+  const { results } = await db
+    .prepare('SELECT channel_id FROM campaign_channels WHERE campaign_id = ? ORDER BY channel_id')
+    .bind(campaignId)
+    .all<{ channel_id: string }>();
+  return results.map((r) => r.channel_id);
+}

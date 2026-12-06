@@ -195,10 +195,29 @@ makes that easy to filter.
 
 ### Phase 3: Shared features
 
-- [ ] `/gear`, `/notes`
-- [ ] `/custom-move`
-- [ ] `/campaign link`
-- [ ] `/session end`, buttons, modal-based sheet editing
+- [x] `/gear`, `/notes`: `list` (private unless `share`), `add`, `remove`, `edit`, `move`, `clear`
+      (needs `confirm`). Shown on `/character show`; cleared when a character is replaced.
+- [x] `/custom-move create|edit|delete|list`: create and edit use a form, with outcomes written
+      as lines starting `10+` / `7-9` / `6-` (`12+` optional). Custom moves appear in `/move`
+      autocomplete next to game moves. If the form has a problem, the reply gives back what the
+      player typed. Migration 0002.
+- [x] `/campaign link|unlink`: share one campaign across channels or threads in the same server;
+      `/game info` lists the linked channels (closes #9)
+- [x] Buttons: "Roll this move" on `/move` results and "Roll again" on `/roll` (whoever clicks
+      rolls with their own character)
+- [x] `/character edit`: a form with the name and every stat, one per line
+- [x] ~~`/session end`~~: dropped; `/move end` finds each game's end-of-session move
+- [x] Deployed to dev (migration 0002 applied); 9 commands registered in the test server
+- [ ] Play-test (see below)
+
+#### Phase 3 play-test
+
+1. `/gear add` a few items, then `/gear move`, `edit` and `remove`; `/notes add`; `/character show`
+2. `/custom-move create` with roll `+dex` and three outcome lines; roll it via `/move`; then
+   `/custom-move edit` it
+3. Click "Roll this move" on someone else's roll; click "Roll again" under a `/roll`
+4. `/character edit`: change a few stats and the name
+5. In a second channel or a thread: `/campaign link` to the first channel, then `/character show`
 
 ### Phase 4: Remaining games
 
@@ -253,6 +272,10 @@ Each game gets its YAML converted and reviewed, and its feature modules built an
 | 2026-12-06 | `/game set` on a channel that already has a campaign starts a new campaign. The old one and its characters stay in the database (v1 deleted them).                                                                                                                                                                                                                  |
 | 2026-12-06 | Character writes use a `version` column (optimistic concurrency, 3 attempts), so simultaneous commands can't overwrite each other.                                                                                                                                                                                                                                  |
 | 2026-12-06 | `/move` without a character still shows the move text, with a hint, instead of an error.                                                                                                                                                                                                                                                                            |
+| 2026-12-06 | Custom moves live in `/move` (autocomplete value `custom:<slug>`) rather than a separate "use" command. Their roll is any dice expression: 2d6-style rolls get outcome bands, other dice just total.                                                                                                                                                                |
+| 2026-12-06 | Buttons and forms use custom_id `<command>:<action>:<payload>`, routed to the command's `button`/`modal` handler. Buttons hold all the state they need, so old messages keep working after a redeploy.                                                                                                                                                              |
+| 2026-12-06 | Dropped `/session end`; `/move end` finds each game's end-of-session move, so a separate command adds nothing.                                                                                                                                                                                                                                                      |
+| 2026-12-06 | `/campaign link` only works within one server, and only once the target campaign's server is known (filled in on first use for migrated v1 campaigns).                                                                                                                                                                                                              |
 | 2026-12-06 | Phase 1 tooling: TypeScript 6.0 (typescript-eslint doesn't support 7 yet), Vitest 5 with `@cloudflare/vitest-plugin` (the old `vitest-pool-workers` is deprecated), Node 24 in CI.                                                                                                                                                                                  |
 | 2026-12-06 | `/roll` keeps v1's limits (200 dice, 2000 sides) and shows the PbtA outcome band only for a plain 2d6 roll plus modifiers.                                                                                                                                                                                                                                          |
 | 2026-12-06 | Dump taken: 4527 documents in `userData` (about 4526 channels plus the `COUNTER` doc).                                                                                                                                                                                                                                                                              |
