@@ -35,6 +35,7 @@ npm run migrate:mongo -- <export.json> --out <dir outside repo>   # v1 Mongo exp
 npm run db:migrate:local # apply migrations/ to the local D1 used by npm run dev
 npm run db:migrate:dev   # apply migrations/ to the remote dev D1 (do this before deploying a new migration)
 npx wrangler deploy --env production   # production: only when a person explicitly asks
+npx wrangler d1 migrations apply DB --remote --env production   # production D1 `apocabot`: same rule
 ```
 
 ### Layout notes

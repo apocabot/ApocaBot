@@ -1,7 +1,6 @@
 /**
- * Env with the bindings every command needs. wrangler types marks DB optional because the
- * production environment doesn't declare a database yet (Phase 6); the Worker checks once at
- * the entry point instead of in every command.
+ * Env with the bindings every command needs. Both environments now declare DB, but the Worker
+ * still checks once at the entry point, so a missing binding fails clearly instead of in a command.
  */
 export type AppEnv = Omit<Env, 'DB'> & { DB: D1Database };
 

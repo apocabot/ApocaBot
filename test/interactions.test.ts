@@ -67,6 +67,15 @@ describe('interactions endpoint', () => {
     expect(res.status).toBe(401);
   });
 
+  it('rejects everything, without crashing, when the public key secret is missing', async () => {
+    const noKey = { ...testEnv, DISCORD_PUBLIC_KEY: undefined } as unknown as Env;
+    const res = await worker.fetch(
+      (await signedRequest({ type: InteractionType.Ping })) as Parameters<typeof worker.fetch>[0],
+      noKey,
+    );
+    expect(res.status).toBe(401);
+  });
+
   it('404s other paths and serves a health check', async () => {
     expect((await call(new Request('https://example.com/nope'))).status).toBe(404);
     expect((await call(new Request('https://example.com/'))).status).toBe(200);

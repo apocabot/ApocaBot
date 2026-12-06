@@ -346,7 +346,13 @@ A review of all v2 code found 10 issues; all fixed, each with a test in `test/ed
 
 ### Phase 6: Cutover
 
-- [ ] Deploy the production Worker with the production D1 database; run the migration
+- [x] Deploy the production Worker with the production D1 database; run the migration
+      (2026-12-06: D1 `apocabot`, migrations 0001–0003, all v1 data from the 2026-12-06 export:
+      4,042 campaigns, 5,340 characters, 3,075 gear, 1,130 notes, 1,323 custom moves, matching
+      the dry run. Worker `apocabot` at `https://apocabot.apocabot-dev.workers.dev`. The SQL and
+      report are in `~/apocabot-dumps/migration-20261206/`, outside the repo.)
+- [ ] Set the production secret: `npx wrangler secret put DISCORD_PUBLIC_KEY --env production`
+      (the production app's public key; until then every interaction gets a 401)
 - [ ] Set the production app's Interactions Endpoint URL; register global commands
 - [ ] Turn off the Message Content intent request in the Developer Portal
 - [ ] Write the README: what the bot does, the commands, and how to self-host (closes #18)
@@ -407,3 +413,4 @@ Slash commands stay either way: they're the quick path and what screen readers h
 | 2026-12-06 | Dump taken: 4527 documents in `userData` (about 4526 channels plus the `COUNTER` doc).                                                                                                                                                                                                                                                                                                                                                                        |
 | 2026-12-06 | v1 migration rules: one campaign per channel (guild_id NULL); empty characters (blank name, default stats, nothing else) are skipped; blank names become "Unnamed"; values outside v2's ranges are clamped; gear and notes keep their full text; custom-move names are title-cased (v1 upper-cased them), `0d6`-style rolls become text-only, and outcomes of non-2d6 moves move into the text. The report holds counts only; the SQL stays outside the repo. |
 | 2026-12-06 | Retention: migrate every v1 channel that has a game, whatever its age (4,042 campaigns, 5,340 characters in the dry run). Empty characters and unrecoverable documents are still skipped.                                                                                                                                                                                                                                                                     |
+| 2026-12-06 | Migrated from the 2026-12-06 export without a fresh dump: the bot was disabled, so v1 data couldn't have changed since then.                                                                                                                                                                                                                                                                                                                                  |

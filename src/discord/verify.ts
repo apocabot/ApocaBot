@@ -2,10 +2,11 @@
  * Discord signs every interaction with Ed25519. Verify before trusting anything in the body.
  * https://discord.com/developers/docs/interactions/overview#setting-up-an-endpoint-validating-security-request-headers
  */
-export async function verifyDiscordRequest(request: Request, publicKeyHex: string): Promise<string | null> {
+export async function verifyDiscordRequest(request: Request, publicKeyHex: string | undefined): Promise<string | null> {
   const signature = hexToBytes(request.headers.get('X-Signature-Ed25519') ?? '', 64);
   const timestamp = request.headers.get('X-Signature-Timestamp');
-  const publicKey = hexToBytes(publicKeyHex, 32);
+  // A missing secret (e.g. a fresh deploy before `wrangler secret put`) rejects every request.
+  const publicKey = hexToBytes(publicKeyHex ?? '', 32);
   if (!signature || !timestamp || !publicKey) return null;
 
   const body = await request.text();
