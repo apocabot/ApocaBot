@@ -31,6 +31,7 @@ npm run deploy           # deploy the dev Worker (apocabot-dev)
 npm run build:games      # validate games/*.yaml and write src/generated/games.ts (pre-hooks run this for you)
 npm run convert -- <game-id> [--force]   # draft games/<id>.yaml from legacy/moves/<id>.js, with a review list
 npm run build:games -- --only=masks      # validate/build only some games (or ONLY_GAMES=...)
+npm run migrate:mongo -- <export.json> --out <dir outside repo>   # v1 Mongo export -> SQL + report
 npm run db:migrate:local # apply migrations/ to the local D1 used by npm run dev
 npm run db:migrate:dev   # apply migrations/ to the remote dev D1 (do this before deploying a new migration)
 npx wrangler deploy --env production   # production: only when a person explicitly asks
