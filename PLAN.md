@@ -208,7 +208,7 @@ makes that easy to filter.
 - [x] `/character edit`: a form with the name and every stat, one per line
 - [x] ~~`/session end`~~: dropped; `/move end` finds each game's end-of-session move
 - [x] Deployed to dev (migration 0002 applied); 9 commands registered in the test server
-- [ ] Play-test (see below)
+- [ ] Play-test (see below). The custom-move form renders correctly in the Discord client.
 
 #### Phase 3 play-test
 
@@ -250,6 +250,22 @@ Each game gets its YAML converted and reviewed, and its feature modules built an
 - [ ] Close issues #9, #20, #21 and #22 with notes
 - [ ] Delete `legacy/` from the main branch (it stays in the `v1-final` tag); retire the old database
 
+### Phase 7: Enhancements (after cutover)
+
+A visual character sheet with stats, gear and move list, so players need fewer slash commands.
+Two approaches, possibly both:
+
+- **Interactive sheet messages (Components V2).** The bot posts a sheet as a rich message with
+  sections, buttons (±HP, mark XP, roll a stat) and a move picker, and updates it in place. It
+  works on desktop and mobile with no new infrastructure: it's the same Worker and the same
+  `custom_id` routing as Phase 3. Smaller step; do it first.
+- **A Discord Activity.** A small web app that opens in a panel inside Discord (via the Embedded
+  App SDK), with a full character sheet UI. It would be served by the same Worker and read the
+  same D1 data. This needs a front-end build, a Discord OAuth2 token exchange and URL mappings in
+  the Developer Portal. Check how it lays out on desktop vs mobile before committing to it.
+
+Slash commands stay either way: they're the quick path and what screen readers handle best.
+
 ## Open questions
 
 - Content licensing: v1 reproduces full move text from commercial books. Dungeon World is CC-BY;
@@ -272,6 +288,7 @@ Each game gets its YAML converted and reviewed, and its feature modules built an
 | 2026-12-06 | `/game set` on a channel that already has a campaign starts a new campaign. The old one and its characters stay in the database (v1 deleted them).                                                                                                                                                                                                                  |
 | 2026-12-06 | Character writes use a `version` column (optimistic concurrency, 3 attempts), so simultaneous commands can't overwrite each other.                                                                                                                                                                                                                                  |
 | 2026-12-06 | `/move` without a character still shows the move text, with a hint, instead of an error.                                                                                                                                                                                                                                                                            |
+| 2026-12-06 | A visual sheet (interactive messages, then possibly a Discord Activity) is deferred to Phase 7, after cutover.                                                                                                                                                                                                                                                      |
 | 2026-12-06 | Custom moves live in `/move` (autocomplete value `custom:<slug>`) rather than a separate "use" command. Their roll is any dice expression: 2d6-style rolls get outcome bands, other dice just total.                                                                                                                                                                |
 | 2026-12-06 | Buttons and forms use custom_id `<command>:<action>:<payload>`, routed to the command's `button`/`modal` handler. Buttons hold all the state they need, so old messages keep working after a redeploy.                                                                                                                                                              |
 | 2026-12-06 | Dropped `/session end`; `/move end` finds each game's end-of-session move, so a separate command adds nothing.                                                                                                                                                                                                                                                      |
