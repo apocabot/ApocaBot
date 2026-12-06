@@ -313,9 +313,21 @@ everything else keeps the converted wording until play shows otherwise.
       clamped; 52 custom moves that don't roll 2d6 had their outcomes moved into their text.
 - [x] Remote import path checked: the synthetic fixture (`test/fixtures/legacy-docs.ts`) loaded
       into the dev D1 with `wrangler d1 execute --remote --file`, then deleted
-- [ ] Spot-check migrated sheets in the dev app: needs a user ID and a few unused channel/thread
-      IDs in the test server to load synthetic v1 data into (real data stays out of dev)
-- [ ] Decide the retention window (recommendation under "Open questions")
+- [ ] Spot-check migrated sheets in the dev app: a synthetic Dungeon World v1 channel (the
+      fixture's character, gear, notes and two custom moves) is loaded into the test thread
+      (real data stays out of dev). See "Phase 5 spot-check" below.
+- [x] Retention window: migrate everything (no `--since`), with the skips and checks above
+
+#### Phase 5 spot-check
+
+In the test thread, which holds the migrated Dungeon World campaign:
+
+1. `/character show`: Bramble, STR +2, damage d8, XP 4 / 9 at level 2, gear Rope and Lantern
+   (the blank v1 entry dropped), one note
+2. `/custom-move list`: Fly High (roll 2d6+wis) and Old Lore (text only)
+3. `/move` Fly High rolls with outcome bands; Old Lore shows its outcomes in the text, without
+   v1's "undefined"
+4. `/game info` works, and the campaign picks up the server ID on first use
 
 ### Phase 6: Cutover
 
@@ -348,12 +360,6 @@ Slash commands stay either way: they're the quick path and what screen readers h
 - Content licensing: v1 reproduces full move text from commercial books. Dungeon World is CC-BY;
   most of the others are not. Do we keep the full text, ask publishers, or switch to summaries
   plus page references?
-- Legacy data retention window. Migrated campaigns / characters by year of last v1 update:
-  2020: 879 / 743, 2021: 1,122 / 1,279, 2022: 706 / 1,010, 2023: 532 / 750, 2024: 389 / 612,
-  2025: 257 / 514, 2026: 157 / 432. **Recommendation: migrate everything.** It's about 5 MB of
-  SQL, the yearly decline tracks the bot's own decline rather than finished campaigns, and
-  anything left out is gone once the old database is deleted. If you'd rather keep less,
-  `--since=2022-01-01` keeps 2,041 campaigns and 3,318 characters.
 - Should character sheets be per campaign (current draft) or per server?
 - Patreon-only content: is anything gated in v2?
 
@@ -385,3 +391,4 @@ Slash commands stay either way: they're the quick path and what screen readers h
 | 2026-12-06 | Phase 4 content questions: accepted v1 wording; fix in play if wrong. Two exceptions: Monster of the Week Big Magic is text-only (the Keeper sets requirements, no roll), and Masks Reject Someone's Influence rolls a Label the player chooses. Apocalypse World and Burned Over Suffer Harm no longer nest lists (Discord's nested-list rendering is unreliable), so the sub-list became one line.                                                          |
 | 2026-12-06 | Dump taken: 4527 documents in `userData` (about 4526 channels plus the `COUNTER` doc).                                                                                                                                                                                                                                                                                                                                                                        |
 | 2026-12-06 | v1 migration rules: one campaign per channel (guild_id NULL); empty characters (blank name, default stats, nothing else) are skipped; blank names become "Unnamed"; values outside v2's ranges are clamped; gear and notes keep their full text; custom-move names are title-cased (v1 upper-cased them), `0d6`-style rolls become text-only, and outcomes of non-2d6 moves move into the text. The report holds counts only; the SQL stays outside the repo. |
+| 2026-12-06 | Retention: migrate every v1 channel that has a game, whatever its age (4,042 campaigns, 5,340 characters in the dry run). Empty characters and unrecoverable documents are still skipped.                                                                                                                                                                                                                                                                     |
