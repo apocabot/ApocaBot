@@ -1,0 +1,8 @@
+# Copy to .dev.vars (git-ignored) and fill in from the DEV Discord application.
+# Developer Portal -> your app -> General Information
+DISCORD_APPLICATION_ID=
+DISCORD_PUBLIC_KEY=
+# Developer Portal -> your app -> Bot -> Reset Token. Only the register script uses this.
+DISCORD_TOKEN=
+# Right-click your test server -> Copy Server ID (needs Developer Mode in Discord settings)
+DISCORD_DEV_GUILD_ID=

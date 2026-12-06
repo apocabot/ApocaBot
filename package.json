@@ -1,27 +1,46 @@
 {
-  "name": "dungeon-world-bot",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "name": "apocabot",
+  "version": "2.0.0-dev",
+  "private": true,
+  "description": "ApocaBot: a Discord bot for Powered by the Apocalypse games",
+  "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node index.js",
-    "dev": "nodemon index.js"
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "types": "wrangler types",
+    "register:dev": "tsx --env-file=.dev.vars scripts/register-commands.ts --guild",
+    "register:global": "tsx --env-file=.dev.vars scripts/register-commands.ts --global",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm test"
   },
-  "keywords": [],
-  "author": "",
+  "engines": {
+    "node": ">=22"
+  },
   "license": "ISC",
-  "dependencies": {
-    "discord.js": "^12.2.0",
-    "dotenv": "^8.2.0",
-    "mongo": "^0.1.0",
-    "mongodb": "^3.5.9",
-    "mongoose": "^5.9.19",
-    "mungu": "^1.0.4",
-    "redis": "^3.0.2",
-    "redis-jsonify": "^1.2.0"
-  },
   "devDependencies": {
-    "nodemon": "^2.0.4"
+    "@cloudflare/vitest-plugin": "^1.10.3",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.4",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.1": true,
+    "esbuild@0.28.2": true,
+    "workerd@1.20260815.1": true,
+    "workerd@1.20261201.1": true
+  },
+  "dependencies": {
+    "discord-api-types": "^0.38.62"
   }
 }

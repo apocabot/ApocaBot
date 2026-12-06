@@ -19,15 +19,15 @@ For how to work in the codebase, see [CLAUDE.md](CLAUDE.md).
 
 ## Target architecture
 
-| Concern | Choice |
-|---|---|
-| Discord integration | Slash commands, buttons and modals over the **HTTP interactions endpoint**. No gateway connection, no privileged intents. |
-| Runtime | **Cloudflare Workers**, TypeScript |
-| Storage | **Cloudflare D1** (SQLite), schema changes as numbered migrations |
-| Game content | **YAML** in `games/`, validated with a schema, compiled to TypeScript at build time |
-| Game-specific mechanics | Small TypeScript "feature" modules (Hx, Debts, Strings…) that a game's YAML switches on |
-| Tests | Vitest, running in the Workers runtime pool |
-| CI | GitHub Actions: typecheck, lint, test, validate game data |
+| Concern                 | Choice                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Discord integration     | Slash commands, buttons and modals over the **HTTP interactions endpoint**. No gateway connection, no privileged intents. |
+| Runtime                 | **Cloudflare Workers**, TypeScript                                                                                        |
+| Storage                 | **Cloudflare D1** (SQLite), schema changes as numbered migrations                                                         |
+| Game content            | **YAML** in `games/`, validated with a schema, compiled to TypeScript at build time                                       |
+| Game-specific mechanics | Small TypeScript "feature" modules (Hx, Debts, Strings…) that a game's YAML switches on                                   |
+| Tests                   | Vitest, running in the Workers runtime pool                                                                               |
+| CI                      | GitHub Actions: typecheck, lint, test, validate game data                                                                 |
 
 ### Request flow
 
@@ -64,18 +64,18 @@ legacy/                 # v1 code, read-only reference until conversion is done
 Discord allows at most 100 global commands and 25 fixed choices per option, so moves are picked
 through **autocomplete**, not one command each.
 
-| Command | Purpose |
-|---|---|
-| `/game set <game>` / `/game info` | Choose the game for this channel (creates a campaign) |
-| `/campaign link <channel>` | Share a campaign across channels (fixes issue #9) |
-| `/move <name> [modifier]` | Autocomplete from the channel's game; rolls if the move has a stat |
-| `/roll [dice] [modifier]` | Defaults to 2d6; e.g. `1d8+str`, `2d6-1+1d4` |
-| `/character show\|new\|edit` | Sheet shown privately by default; edited through a modal |
-| `/stat set\|shift <stat> <value>` | Stat names autocomplete per game |
-| `/gear` / `/notes` | `add`, `remove`, `move`, `edit`, `list`, `clear` subcommands |
-| `/custom-move create\|use\|delete\|list` | Per-campaign custom moves |
-| `/session end` | End-of-session / XP rules |
-| Feature commands | `/hx`, `/debt`, `/string`, `/link`, `/giri`, `/condition`, … They reply with a clear error if the channel's game doesn't use the feature. |
+| Command                                  | Purpose                                                                                                                                   |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `/game set <game>` / `/game info`        | Choose the game for this channel (creates a campaign)                                                                                     |
+| `/campaign link <channel>`               | Share a campaign across channels (fixes issue #9)                                                                                         |
+| `/move <name> [modifier]`                | Autocomplete from the channel's game; rolls if the move has a stat                                                                        |
+| `/roll [dice] [modifier]`                | Defaults to 2d6; e.g. `1d8+str`, `2d6-1+1d4`                                                                                              |
+| `/character show\|new\|edit`             | Sheet shown privately by default; edited through a modal                                                                                  |
+| `/stat set\|shift <stat> <value>`        | Stat names autocomplete per game                                                                                                          |
+| `/gear` / `/notes`                       | `add`, `remove`, `move`, `edit`, `list`, `clear` subcommands                                                                              |
+| `/custom-move create\|use\|delete\|list` | Per-campaign custom moves                                                                                                                 |
+| `/session end`                           | End-of-session / XP rules                                                                                                                 |
+| Feature commands                         | `/hx`, `/debt`, `/string`, `/link`, `/giri`, `/condition`, … They reply with a clear error if the channel's game doesn't use the feature. |
 
 Result messages get buttons such as "Roll again" and "Show full move".
 
@@ -135,6 +135,7 @@ makes that easy to filter.
 ## Phases
 
 ### Phase 0: Preserve and triage
+
 - [x] Dump MongoDB: `apocabot-20261206.archive.gz` (mongodump) and `apocabot-userData-20261206.json`
       (mongoexport), 4527 documents each
 - [x] Confirm 4527 against the Atlas collection count
@@ -150,15 +151,22 @@ makes that easy to filter.
       production app
 
 ### Phase 1: Scaffold
-- [ ] Move v1 files into `legacy/`
-- [ ] Set up the Worker project: TypeScript, wrangler config, D1 binding, Vitest, ESLint, Prettier
-- [ ] Signature verification and `PING`
-- [ ] Write `scripts/register-commands.ts` (guild-scoped for dev, global for prod)
-- [ ] `/roll` end to end, with a dice parser and full unit tests
-- [ ] GitHub Actions CI
-- [ ] Deploy to a dev Worker and wire it to the dev application
+
+- [x] Move v1 files into `legacy/`
+- [x] Set up the Worker project: TypeScript, wrangler config, Vitest (`@cloudflare/vitest-plugin`), ESLint, Prettier
+      (the D1 binding moved to Phase 2, where the first table is needed)
+- [x] Signature verification and `PING`
+- [x] Write `scripts/register-commands.ts` (guild-scoped for dev, global for prod)
+- [x] `/roll` with a dice parser and full unit tests (tested locally; live test waits on the server below)
+- [x] GitHub Actions CI
+- [ ] Fill in `.dev.vars`; `npm run deploy`; `npx wrangler secret put DISCORD_PUBLIC_KEY`
+- [ ] Set the dev app's Interactions Endpoint URL to `https://apocabot-dev.<subdomain>.workers.dev/interactions`
+- [ ] Install the dev app in the test server (needs Manage Server); `npm run register:dev`; try `/roll`
 
 ### Phase 2: Game data pipeline, with Dungeon World as the pilot
+
+- [ ] Create the D1 database and add its binding to `wrangler.jsonc`
+
 - [ ] zod schema for game YAML; `build-games.ts` generates `src/generated/games.ts`
 - [ ] `convert-legacy.ts`: load `legacy/moves/*.js` with stub modules for `functions/*`, `general`
       and `mungu` (loading the real ones tries to connect to Mongo), then write the YAML. Map
@@ -169,13 +177,16 @@ makes that easy to filter.
 - [ ] `/game`, `/move` (autocomplete), `/character`, `/stat`
 
 ### Phase 3: Shared features
+
 - [ ] `/gear`, `/notes`
 - [ ] `/custom-move`
 - [ ] `/campaign link`
 - [ ] `/session end`, buttons, modal-based sheet editing
 
 ### Phase 4: Remaining games
+
 Each game gets its YAML converted and reviewed, and its feature modules built and tested.
+
 - [ ] Apocalypse World (Hx)
 - [ ] Burned Over (Hx)
 - [ ] Masks (Conditions, Influence, Team)
@@ -187,12 +198,14 @@ Each game gets its YAML converted and reviewed, and its feature modules built an
 - [ ] Urban Shadows (Debts, Factions, Corruption)
 
 ### Phase 5: Data migration
+
 - [ ] `migrate-mongo.ts`: dump → SQL; drop legacy keys we no longer use
 - [ ] Dry run into a scratch D1 database; write a report (channels, characters, skipped records
       and why)
 - [ ] Spot-check migrated sheets in the dev app
 
 ### Phase 6: Cutover
+
 - [ ] Deploy the production Worker with the production D1 database; run the migration
 - [ ] Set the production app's Interactions Endpoint URL; register global commands
 - [ ] Turn off the Message Content intent request in the Developer Portal
@@ -202,6 +215,7 @@ Each game gets its YAML converted and reviewed, and its feature modules built an
 - [ ] Delete `legacy/` from the main branch (it stays in the `v1-final` tag); retire the old database
 
 ## Open questions
+
 - Content licensing: v1 reproduces full move text from commercial books. Dungeon World is CC-BY;
   most of the others are not. Do we keep the full text, ask publishers, or switch to summaries
   plus page references?
@@ -210,10 +224,13 @@ Each game gets its YAML converted and reviewed, and its feature modules built an
 - Patreon-only content: is anything gated in v2?
 
 ## Decision log
-| Date | Decision |
-|---|---|
-| 2026-12-06 | Rewrite rather than port. Slash commands over the HTTP interactions endpoint, on Cloudflare Workers and D1, in TypeScript. |
-| 2026-12-06 | Game content moves to YAML; code is shared, and game mechanics become opt-in feature modules. |
-| 2026-12-06 | Dump MongoDB before the rebuild starts; migrate from the dump at cutover. |
-| 2026-12-06 | v2 work happens on the `rebuild/v2` branch; v1 is preserved at tag `v1-final`. |
-| 2026-12-06 | Dump taken: 4527 documents in `userData` (about 4526 channels plus the `COUNTER` doc). |
+
+| Date       | Decision                                                                                                                                                                           |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-06 | Rewrite rather than port. Slash commands over the HTTP interactions endpoint, on Cloudflare Workers and D1, in TypeScript.                                                         |
+| 2026-12-06 | Game content moves to YAML; code is shared, and game mechanics become opt-in feature modules.                                                                                      |
+| 2026-12-06 | Dump MongoDB before the rebuild starts; migrate from the dump at cutover.                                                                                                          |
+| 2026-12-06 | v2 work happens on the `rebuild/v2` branch; v1 is preserved at tag `v1-final`.                                                                                                     |
+| 2026-12-06 | Phase 1 tooling: TypeScript 6.0 (typescript-eslint doesn't support 7 yet), Vitest 5 with `@cloudflare/vitest-plugin` (the old `vitest-pool-workers` is deprecated), Node 24 in CI. |
+| 2026-12-06 | `/roll` keeps v1's limits (200 dice, 2000 sides) and shows the PbtA outcome band only for a plain 2d6 roll plus modifiers.                                                         |
+| 2026-12-06 | Dump taken: 4527 documents in `userData` (about 4526 channels plus the `COUNTER` doc).                                                                                             |

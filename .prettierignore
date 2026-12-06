@@ -1,0 +1,7 @@
+legacy/
+.wrangler/
+worker-configuration.d.ts
+package-lock.json
+src/generated/
+# v1 README relies on trailing-space line breaks; rewritten in Phase 6
+README.md

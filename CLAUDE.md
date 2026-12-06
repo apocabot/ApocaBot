@@ -20,15 +20,33 @@ decision log as part of any change that completes or changes a plan item.
 
 ## Commands
 
-The scaffold doesn't exist yet. Fill this in during Phase 1 and keep it accurate.
+```
+npm run check            # typecheck + lint + format check + tests (what CI runs)
+npm test                 # vitest, inside the Workers runtime
+npm run dev              # wrangler dev on localhost:8787 (reads .dev.vars)
+npm run types            # regenerate worker-configuration.d.ts after changing wrangler.jsonc or .dev.vars names
+npm run register:dev     # register slash commands in DISCORD_DEV_GUILD_ID
+npm run register:global  # register global commands for whichever app .dev.vars points at
+npm run deploy           # deploy the dev Worker (apocabot-dev)
+npx wrangler deploy --env production   # production: only when a person explicitly asks
+```
 
-```
-npm run dev            # wrangler dev (local Worker + local D1)
-npm test               # vitest
-npm run build:games    # validate and compile games/*.yaml
-npm run register:dev   # register commands to the dev guild
-npm run deploy         # wrangler deploy
-```
+Planned: `npm run build:games` (Phase 2) validates and compiles `games/*.yaml`.
+
+### Layout notes
+
+- `src/index.ts`: Worker entry. Serves `POST /interactions` (the URL to give Discord) and a
+  `GET /` health check.
+- `src/commands/`: one file per slash command, exporting a `Command` (definition and `execute`).
+  Add new commands to `src/commands/index.ts`. The registration script imports that list, so
+  command files must not import anything that only works inside Workers.
+- `src/engine/`: pure game logic such as dice. Take randomness as a `Rng` parameter so tests can
+  pass a fixed sequence.
+- `discord-api-types` ships CommonJS. `vitest.config.ts` pre-bundles it for the test runtime; keep
+  that in place.
+- npm 11 blocks install scripts unless they're allowed: `package.json` `allowScripts` lists
+  `esbuild` and `workerd`. When upgrading those packages, run `npm install-scripts ls` and approve the
+  new versions.
 
 ## Architecture rules
 

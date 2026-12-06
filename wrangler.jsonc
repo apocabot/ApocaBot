@@ -1,0 +1,14 @@
+// Cloudflare Worker configuration. Top level = dev Worker (paired with the dev Discord app).
+// Production lives under env.production and is only deployed deliberately (see CLAUDE.md).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "apocabot-dev",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "env": {
+    "production": {
+      "name": "apocabot",
+    },
+  },
+}
