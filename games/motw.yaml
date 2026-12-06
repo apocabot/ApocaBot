@@ -194,13 +194,8 @@ moves:
       - The spell needs to be cast at a particular place and/or time
       - You need to use magic as part of the ritual, perhaps to summon a monster, communicate with something, or bar the portal you opened
       - It will have a specific side-effect or danger.
-    roll: weird
-    outcomes:
-      hit: |-
-        On a 10+, the magic works without issue: choose your effect (see **Magic Effects**).
-      partial: |-
-        On a 7–9, it works imperfectly: choose your effect and a glitch. The Keeper will decide what effect the glitch has (see **Magic Effects** and **Magic Glitches**).
-      miss: On a 6-, you lose control of the magic. This never ends well...
+
+      There's no roll: once you've met the Keeper's requirements, the magic takes effect.
 
   - id: effects
     name: Magic Effects

@@ -239,8 +239,8 @@ moves:
     name: Reject Someone's Influence
     aliases: [reject, rejectinfluence, rejectsomeonesinfluence, rsi]
     category: basic
-    text: When you *reject someone’s Influence*, roll.
-    roll: plain
+    text: When you *reject someone’s Influence*, roll + a Label of your choice.
+    roll: choose
     outcomes:
       hit: |-
         On a 10+, you successfully hold to yourself and tune them out. Choose two:

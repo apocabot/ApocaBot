@@ -210,11 +210,7 @@ moves:
         On a 10+, the MC can choose one:
         - You're out of action: unconscious, trapped, incoherent, or panicked.
         - It's worse than it seemed. Take an additional 1-harm.
-        - Choose 2 from the list below:
-          - You lose your footing.
-          - You lose your grip on whatever you're holding.
-          - You lose track of someone or something you're attending to.
-          - You miss noticing something important.
+        - Choose 2: you lose your footing, lose your grip on whatever you're holding, lose track of someone or something you're attending to, or miss noticing something important.
       partial: |-
         On a 7–9, the MC can choose 1:
         - You lose your footing.
