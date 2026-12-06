@@ -42,7 +42,7 @@ describe('relations', () => {
     await run(who, 'hx', 'set', { name: 'Lucky', value: 3 });
     const wrapped = textOf(await run(who, 'hx', 'add', { name: 'lucky' }));
     expect(wrapped).toContain('**Hx with Lucky:** +3 → +1');
-    expect(wrapped).toContain('resets to +1 and you mark experience');
+    expect(wrapped).toContain('resets to +1.');
     expect(wrapped).toMatch(/\*\*\w+:\*\* 0 \/ 5 → 1 \/ 5/);
     const down = textOf(await run(who, 'hx', 'subtract', { name: 'Lucky', amount: 4 }));
     expect(down).toMatch(/resets to 0/);

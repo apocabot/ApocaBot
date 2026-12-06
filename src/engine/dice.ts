@@ -24,9 +24,11 @@ export class RollError extends UserError {}
 
 // Whitespace may separate a sign from its term or terms from each other, but never splits a
 // number: "2d6 1" is an error (missing sign), not "2d61".
-const TERM_RE = /\s*([+-]?)\s*(?:(\d*)d(\d+)(?![a-z\d])|(\d+)(?![a-z\d])|([a-z][a-z0-9_]*))/iy;
+const TERM_PATTERN = /\s*([+-]?)\s*(?:(\d*)d(\d+)(?![a-z\d])|(\d+)(?![a-z\d])|([a-z][a-z0-9_]*))/iy;
 
 export function parseRoll(input: string): Term[] {
+  // A fresh sticky regex per call: lastIndex is state, and module-level state is shared by requests.
+  const TERM_RE = new RegExp(TERM_PATTERN);
   const src = input.trimEnd();
   const terms: Term[] = [];
   let pos = 0;

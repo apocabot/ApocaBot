@@ -32,6 +32,11 @@ export interface Outcomes {
 export interface RollEffects {
   /** New spike state (The Veil), if the roll changed it. */
   spikes?: SpikeState;
+  /**
+   * The roll's terms before spikes changed them. Saving re-applies spikes to the character as
+   * stored at save time, so concurrent rolls can't overwrite each other's spikes.
+   */
+  spikeTerms?: Term[];
   notes: string[];
 }
 
@@ -131,6 +136,7 @@ export function resolveMove(game: Game, move: Move, input: MoveInput, rng: Rng):
   }
   terms.push(...checkPenalties(game, move, input.stats));
 
+  const unspiked = [...terms];
   const spiked = applySpikes(game, terms, input.features?.spikes);
   if (spiked) {
     // Resolve the state's value before spikes may replace it with a flat modifier.
@@ -139,7 +145,7 @@ export function resolveMove(game: Game, move: Move, input: MoveInput, rng: Rng):
     terms = spiked.terms;
   }
   const result = banded(game, evaluateRoll([...terms, ...bonus], rng, lookup), move.outcomes!);
-  return spiked ? { ...result, spikes: spiked.state, notes: spiked.notes } : result;
+  return spiked ? { ...result, spikes: spiked.state, spikeTerms: unspiked, notes: spiked.notes } : result;
 }
 
 /** Marked checks that affect this move, e.g. Masks Afraid gives -2 to Directly Engage. */

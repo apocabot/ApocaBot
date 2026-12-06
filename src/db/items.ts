@@ -37,15 +37,23 @@ export async function addItem(db: D1Database, characterId: number, kind: ItemKin
 }
 
 export async function removeItem(db: D1Database, characterId: number, kind: ItemKind, position: number): Promise<Item> {
-  const item = await requireItem(db, characterId, kind, position);
-  await db.batch([
-    db.prepare('DELETE FROM character_items WHERE id = ?').bind(item.id),
+  return removeFound(db, characterId, kind, await requireItem(db, characterId, kind, position));
+}
+
+/**
+ * Deletes an item found earlier and closes the gap. Only shifts if this request did the delete
+ * (changes() > 0), so two removals of the same item can't shift the list twice.
+ */
+export async function removeFound(db: D1Database, characterId: number, kind: ItemKind, item: Item): Promise<Item> {
+  const [deleted] = await db.batch([
+    db.prepare('DELETE FROM character_items WHERE id = ? AND position = ?').bind(item.id, item.position),
     db
       .prepare(
-        'UPDATE character_items SET position = position - 1 WHERE character_id = ? AND kind = ? AND position > ?',
+        'UPDATE character_items SET position = position - 1 WHERE character_id = ? AND kind = ? AND position > ? AND changes() > 0',
       )
-      .bind(characterId, kind, position),
+      .bind(characterId, kind, item.position),
   ]);
+  if (!deleted!.meta.changes) throw new UserError('That list just changed. Check it and try again.');
   return item;
 }
 
@@ -74,14 +82,17 @@ export async function moveItem(
   if (to < 1 || to > count) throw new UserError(`Pick a position from 1 to ${count}.`);
   if (from === to) return item;
   const [lo, hi, delta] = from < to ? [from + 1, to, -1] : [to, from - 1, 1];
-  await db.batch([
+  // Both statements only run if the item is still where we found it (a concurrent change may have moved it).
+  const [, placed] = await db.batch([
     db
       .prepare(
-        'UPDATE character_items SET position = position + ? WHERE character_id = ? AND kind = ? AND position BETWEEN ? AND ?',
+        `UPDATE character_items SET position = position + ? WHERE character_id = ? AND kind = ? AND position BETWEEN ? AND ?
+         AND EXISTS (SELECT 1 FROM character_items WHERE id = ? AND position = ?)`,
       )
-      .bind(delta, characterId, kind, lo, hi),
-    db.prepare('UPDATE character_items SET position = ? WHERE id = ?').bind(to, item.id),
+      .bind(delta, characterId, kind, lo, hi, item.id, from),
+    db.prepare('UPDATE character_items SET position = ? WHERE id = ? AND position = ?').bind(to, item.id, from),
   ]);
+  if (!placed!.meta.changes) throw new UserError('That list just changed. Check it and try again.');
   return { ...item, position: to };
 }
 

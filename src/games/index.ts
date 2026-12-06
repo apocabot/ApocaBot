@@ -59,7 +59,7 @@ export function findCampaignStat(game: Game, token: string): Stat | undefined {
 export function matchStat(stats: readonly Stat[], token: string): Stat | undefined {
   const t = normalize(token);
   return (
-    stats.find((s) => s.id === t || normalize(s.label) === t) ??
+    stats.find((s) => normalize(s.id) === t || normalize(s.label) === t) ??
     stats.find((s) => s.aliases.some((a) => normalize(a) === t))
   );
 }

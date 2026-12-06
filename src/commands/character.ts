@@ -1,4 +1,5 @@
 import {
+  type APIInteraction,
   ApplicationCommandOptionType,
   ApplicationIntegrationType,
   InteractionContextType,
@@ -28,6 +29,7 @@ import { getCampaignState } from '../db/campaigns.js';
 import { entries, formatEntry, NO_SIDE, sideLabel, type RelationState } from '../engine/relations.js';
 import { spikeMarker } from '../engine/spikes.js';
 import type { Command } from './types.js';
+import type { AppEnv } from '../env.js';
 
 const nameOption = {
   type: ApplicationCommandOptionType.String,
@@ -158,30 +160,48 @@ export const characterCommand: Command = {
 
   async modal({ interaction, env }) {
     const values = modalValues(interaction.data);
-    const table = await requireTable(interaction, env);
-    const name = (values.get('name') ?? '').trim();
-    if (!name) throw new UserError('Give your character a name.');
-    const statsText = (values.get('stats') ?? '').trim();
-    const assignments = statsText ? parseAssignments(statsText) : [];
-
-    const updated = await updateCharacter<Change[]>(env.DB, table.campaign.id, userId(interaction), (c) => {
-      const applied = applySet(table.game, c.stats, assignments);
-      return { name, stats: applied.values, result: applied.changes };
-    });
-    if (!updated) throw new UserError("You don't have a character here yet. Create one with `/character new`.");
-
-    const { before, after, result } = updated;
-    const lines = result
-      .filter((c) => c.from !== c.to)
-      .map((c) => describeChange(table.game, c, before.stats, after.stats));
-    if (before.name !== after.name) lines.unshift(`**Name:** ${before.name} → ${after.name}`);
-    return reply({
-      author: { name: after.name },
-      description: lines.length ? lines.join('\n') : 'No changes.',
-      footer: { text: table.game.name },
-    });
+    try {
+      return await saveEdit(interaction, env, values);
+    } catch (e) {
+      // A failed modal closes the form: give the player back what they typed.
+      if (!(e instanceof UserError)) throw e;
+      const draft = [values.get('name'), values.get('stats')]
+        .map((v) => v?.trim())
+        .filter(Boolean)
+        .join('\n\n')
+        .replace(/```/g, "'''")
+        .slice(0, 1700);
+      throw new UserError(
+        `${e.message}\n\nHere's what you wrote, to copy into \`/character edit\`:\n\`\`\`\n${draft}\n\`\`\``,
+      );
+    }
   },
 };
+
+async function saveEdit(interaction: APIInteraction, env: AppEnv, values: Map<string, string>) {
+  const table = await requireTable(interaction, env);
+  const name = (values.get('name') ?? '').trim();
+  if (!name) throw new UserError('Give your character a name.');
+  const statsText = (values.get('stats') ?? '').trim();
+  const assignments = statsText ? parseAssignments(statsText) : [];
+
+  const updated = await updateCharacter<Change[]>(env.DB, table.campaign.id, userId(interaction), (c) => {
+    const applied = applySet(table.game, c.stats, assignments);
+    return { name, stats: applied.values, result: applied.changes };
+  });
+  if (!updated) throw new UserError("You don't have a character here yet. Create one with `/character new`.");
+
+  const { before, after, result } = updated;
+  const lines = result
+    .filter((c) => c.from !== c.to)
+    .map((c) => describeChange(table.game, c, before.stats, after.stats));
+  if (before.name !== after.name) lines.unshift(`**Name:** ${before.name} → ${after.name}`);
+  return reply({
+    author: { name: after.name },
+    description: lines.length ? lines.join('\n') : 'No changes.',
+    footer: { text: table.game.name },
+  });
+}
 
 /** "**Hx:** Lucky +2, Bob -1" lines for the game's relations that have entries. */
 function renderRelations(game: Game, state: Record<string, RelationState> | undefined): string {

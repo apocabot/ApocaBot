@@ -28,6 +28,7 @@ import { rollableEntries } from './relations.js';
 import { getCampaignState } from '../db/campaigns.js';
 import { updateCharacter, type Character } from '../db/characters.js';
 import { findEntry } from '../engine/relations.js';
+import { applySpikes } from '../engine/spikes.js';
 import { describeChange, shiftOne } from '../engine/sheet.js';
 import type { Command } from './types.js';
 
@@ -103,7 +104,7 @@ export function makeMoveCommand(rng: Rng = cryptoRng): Command {
 
     /** "Roll this move": the clicker rolls the same move with the same stat and bonus. */
     button({ interaction, env, payload }) {
-      const [ref = '', stat = '', bonus = '', withName = ''] = payload.split('|');
+      const [ref = '', stat = '', bonus = '', withName = ''] = payload.split('|').map(unescapeField);
       return runMove(interaction, env, rng, {
         ref,
         stat: stat || undefined,
@@ -136,7 +137,8 @@ export function makeMoveCommand(rng: Rng = cryptoRng): Command {
         .filter((m) => m.name.toLowerCase().includes(t))
         .map((m) => ({ name: `${m.name} · Custom`.slice(0, 100), value: `${CUSTOM}${m.slug}` }));
       const moves = searchMoves(table.game, typed).map((m) => ({ name: moveLabel(table.game, m), value: m.id }));
-      return [...customs, ...moves].slice(0, 25);
+      // Leave room for game moves: a campaign may have dozens of custom moves.
+      return [...customs.slice(0, Math.max(10, 25 - moves.length)), ...moves].slice(0, 25);
     },
   };
 }
@@ -149,16 +151,16 @@ async function runMove(interaction: APIInteraction, env: AppEnv, rng: Rng, req: 
     throw new UserError(`${game.name} has no move matching \`${req.ref}\`, and there's no custom move by that name.`);
 
   const character = await myCharacter(interaction, env, table);
-  const input: MoveInput = {
-    stats: character?.stats,
-    chosenStat: req.stat,
-    bonus: req.bonus,
-    extras: req.with ? [withBonus(game, character, req.with)] : [],
-    features: character?.features,
-  };
   let result: MoveResult;
   let hint: string | undefined;
   try {
+    const input: MoveInput = {
+      stats: character?.stats,
+      chosenStat: req.stat,
+      bonus: req.bonus,
+      extras: req.with ? [withBonus(game, character, req.with)] : [],
+      features: character?.features,
+    };
     result =
       found.kind === 'game'
         ? resolveMove(game, found.move, input, rng)
@@ -191,7 +193,7 @@ async function runMove(interaction: APIInteraction, env: AppEnv, rng: Rng, req: 
       ? undefined
       : buttonRow(
           'Roll this move',
-          customId('move', 'roll', [ref, req.stat ?? '', req.bonus ?? '', req.with ?? ''].join('|')),
+          customId('move', 'roll', [ref, req.stat ?? '', req.bonus ?? '', req.with ?? ''].map(escapeField).join('|')),
         );
   return reply(
     {
@@ -204,6 +206,10 @@ async function runMove(interaction: APIInteraction, env: AppEnv, rng: Rng, req: 
     button ? { components: [button] } : {},
   );
 }
+
+/** Button payload fields are joined with "|", which names may contain. */
+const escapeField = (s: string) => s.replace(/%/g, '%25').replace(/\|/g, '%7C');
+const unescapeField = (s: string) => s.replace(/%7C/g, '|').replace(/%25/g, '%');
 
 /** The value of a rollable relation (Hx, Strings, Links, Giri) with someone, as a roll term. */
 function withBonus(game: Game, character: Character | null, name: string) {
@@ -238,7 +244,9 @@ async function saveEffects(env: AppEnv, table: Table, user: string, result: Excl
   const updated = await updateCharacter(env.DB, table.campaign.id, user, (c) => {
     const stats = { ...c.stats };
     const change = missMark ? shiftOne(game, stats, missMark, 1) : undefined;
-    return { stats, features: result.spikes ? { ...c.features, spikes: result.spikes } : c.features, result: change };
+    // Re-apply spikes to the stored state (not the one read before rolling) so concurrent rolls add up.
+    const spikes = result.spikeTerms ? applySpikes(game, result.spikeTerms, c.features.spikes)?.state : undefined;
+    return { stats, features: spikes ? { ...c.features, spikes } : c.features, result: change };
   });
   if (updated?.result) {
     notes.push(

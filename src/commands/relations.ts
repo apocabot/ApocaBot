@@ -211,7 +211,8 @@ function describeAdjustment(rel: Relation, side: string, a: Adjustment): string 
   const fmt = (n: number | undefined) => (n === undefined ? '—' : rel.kind === 'number' && n > 0 ? `+${n}` : String(n));
   const base = `**${subject}:** ${fmt(a.before)} → ${fmt(a.after)}`;
   if (!a.wrapped) return base;
-  return `${base}\nIt reached ${fmt(a.wrapped.at)}, so it resets to ${fmt(a.wrapped.to)}${a.wrapped.mark ? ' and you mark experience' : ''}.`;
+  // The marked stat gets its own describeChange line from the command.
+  return `${base}\nIt reached ${fmt(a.wrapped.at)}, so it resets to ${fmt(a.wrapped.to)}.`;
 }
 
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);

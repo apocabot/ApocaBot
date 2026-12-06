@@ -329,6 +329,21 @@ In the test thread, which holds the migrated Dungeon World campaign:
    v1's "undefined"
 4. `/game info` works, and the campaign picks up the server ID on first use
 
+### Pre-cutover code review (2026-12-06)
+
+A review of all v2 code found 10 issues; all fixed, each with a test in `test/edge-cases.test.ts`:
+
+- [x] Concurrent Veil rolls could overwrite each other's spikes (now re-applied at save time)
+- [x] `/stat` mixing character and shared stats could save half a change before reporting an error
+- [x] Two removals or moves of the same gear/notes entry could leave duplicate positions
+- [x] Stat ids containing `_` couldn't be found by id
+- [x] `/character edit` lost the player's input on an error (CLAUDE.md rule)
+- [x] `/move with:` without a character errored instead of showing the move text
+- [x] Names containing `|` broke the "Roll this move" button
+- [x] Module-level sticky regex in the dice parser (CLAUDE.md rule)
+- [x] Relation wraps always said "mark experience", whatever the YAML marks
+- [x] Many custom moves could push every game move out of `/move` autocomplete
+
 ### Phase 6: Cutover
 
 - [ ] Deploy the production Worker with the production D1 database; run the migration

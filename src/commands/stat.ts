@@ -7,7 +7,7 @@ import { updateCharacter } from '../db/characters.js';
 import { parseOptions, userId } from '../discord/options.js';
 import { reply } from '../discord/util.js';
 import { UserError } from '../errors.js';
-import { updateCampaignState } from '../db/campaigns.js';
+import { getCampaignState, updateCampaignState } from '../db/campaigns.js';
 import { applySet, applyShift, campaignScope, describeChange, parseAssignments, type Change } from '../engine/sheet.js';
 import { findCampaignStat, findStat } from '../games/index.js';
 import { requireTable } from './context.js';
@@ -63,6 +63,8 @@ export const statCommand: Command = {
     const lines: string[] = [];
     let author: string | undefined;
 
+    // Check shared stats first, so a bad shared value doesn't leave the character half-changed.
+    if (shared.length) apply(campaignScope(game), (await getCampaignState(env.DB, campaign.id)).stats, shared);
     if (own.length) {
       const updated = await updateCharacter<Change[]>(env.DB, campaign.id, userId(interaction), (c) => {
         const applied = apply(game, c.stats, own);
