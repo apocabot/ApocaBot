@@ -152,7 +152,7 @@ masked patterns only, never IDs or text):
 a report of counts and reasons. Run it with `--out` outside the repo (it refuses to write player
 data inside it, except under `dumps/`).
 
-Retention window: see "Open questions".
+Retention window: migrate everything (decided 2026-12-06; see the decision log).
 
 ## Phases
 
