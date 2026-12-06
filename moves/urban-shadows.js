@@ -49,22 +49,22 @@ ADD SUFFIX ? TO ANY COMMAND FOR MOVE INFO:\n\n\
    faction: {
        key: ['faction'],
        text: 'The Faction stats (Mortality, Night, Power and Wild) describe your character\'s relationship\
-to the various political groupings in the game.\n\
+ to the various political groupings in the game.\n\
 FACTION MOVES:\n\n\
 - HIT THE STREETS: !hit\n\
 - PUT A FACE TO A NAME: !put\n\
 - INVESTIGATE A PLACE OF POWER: !inv\n\n\
-Whenever you roll any of the above moves, trigger an intimacy move, cash in a Debt(!cash) or honor a Debt,\
-mark that faction using !mark. (for example !mark night)\n\
+Whenever you roll any of the above moves, trigger an intimacy move, cash in a Debt (!cash) or honor a Debt,\
+ mark that faction using !mark. (for example !mark night)\n\
 If you want to clear a mark, use !clear (for example, !clear mort) \n\
 Once you\'ve marked all four factions, clear all marks (!clear factions) and advance.\n\
 When viewing your character sheet, marked faction stats are indicated with a bullet (•).',
        method: function(){return this.text}
    },
    corruption: {
-        key: ['corruption'],
+        key: ['corruption', 'corrupt'],
         text: 'Marking corruption will check off a box in your corruption track; when you\'ve checked off all five\
-boxes, you unlock a corruption advance and clear your corruption track to start anew.\n\
+ boxes, you unlock a corruption advance and clear your corruption track to start anew.\n\
 To mark corruption, use !mark corruption.\n\
 To clear your corruption track, use !clear corruption.',
         method: function(){return this.text}
