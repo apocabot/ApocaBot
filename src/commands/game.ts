@@ -3,11 +3,12 @@ import {
   ApplicationIntegrationType,
   InteractionContextType,
 } from 'discord-api-types/v10';
-import { channelsOf, countCharacters, startCampaign } from '../db/campaigns.js';
+import { channelsOf, countCharacters, getCampaignState, startCampaign, updateCampaignState } from '../db/campaigns.js';
+import { campaignScope, formatStat } from '../engine/sheet.js';
 import { channelId, parseOptions } from '../discord/options.js';
 import { ephemeral, reply } from '../discord/util.js';
 import { UserError } from '../errors.js';
-import { allGames, getGame } from '../games/index.js';
+import { allGames, getGame, type Game } from '../games/index.js';
 import { findTable, statExample } from './context.js';
 import type { Command } from './types.js';
 
@@ -31,6 +32,21 @@ export const gameCommand: Command = {
         ],
       },
       { type: ApplicationCommandOptionType.Subcommand, name: 'info', description: 'Show what this channel is playing' },
+      {
+        type: ApplicationCommandOptionType.Subcommand,
+        name: 'option',
+        description: "Turn one of the game's optional rules on or off for this campaign",
+        options: [
+          {
+            type: ApplicationCommandOptionType.String,
+            name: 'rule',
+            description: 'Which rule',
+            required: true,
+            autocomplete: true,
+          },
+          { type: ApplicationCommandOptionType.Boolean, name: 'on', description: 'On or off', required: true },
+        ],
+      },
     ],
     integration_types: [ApplicationIntegrationType.GuildInstall],
     contexts: [InteractionContextType.Guild],
@@ -66,6 +82,18 @@ export const gameCommand: Command = {
       });
     }
 
+    if (opts.subcommand === 'option') {
+      if (!table) throw new UserError("This channel isn't playing a game yet. Pick one with `/game set`.");
+      const rule = gameOptions(table.game).find((o) => o.id === opts.string('rule'));
+      if (!rule) throw new UserError(`${table.game.name} has no optional rules to switch.`);
+      const on = opts.boolean('on') ?? false;
+      await updateCampaignState(env.DB, table.campaign.id, (st) => ({
+        state: { ...st, options: { ...st.options, [rule.id]: on } },
+        result: null,
+      }));
+      return reply({ description: `**${rule.label}** is now ${on ? 'on' : 'off'} for this campaign.` });
+    }
+
     // info
     if (!table) {
       return ephemeral(
@@ -83,6 +111,7 @@ export const gameCommand: Command = {
         description: [
           `**Characters in this campaign:** ${await countCharacters(env.DB, campaign.id)}`,
           ...(await linkedChannels(env.DB, campaign.id)),
+          ...(await tableState(game, env.DB, campaign.id)),
           '',
           '**Moves** (look them up with `/move`):',
           ...categories,
@@ -93,7 +122,32 @@ export const gameCommand: Command = {
       { private: true },
     );
   },
+
+  async autocomplete({ interaction, env }) {
+    const table = await findTable(interaction, env);
+    return table ? gameOptions(table.game).map((o) => ({ name: o.label, value: o.id })) : [];
+  },
 };
+
+/** Optional rules a campaign can switch, e.g. Masks "Potential on a miss". */
+export function gameOptions(game: Game): { id: string; label: string }[] {
+  return game.on_miss?.optional ? [{ id: 'on_miss', label: game.on_miss.label }] : [];
+}
+
+/** Whether the game's on-miss marking applies in this campaign. */
+export function onMissActive(game: Game, options: Record<string, boolean>): boolean {
+  return !!game.on_miss && (!game.on_miss.optional || !!options.on_miss);
+}
+
+async function tableState(game: Game, db: D1Database, campaignId: number): Promise<string[]> {
+  const state = await getCampaignState(db, campaignId);
+  const scope = campaignScope(game);
+  const stats = game.campaign_stats.map((s) => `**${s.label} (shared):** ${formatStat(scope, s, state.stats)}`);
+  const options = gameOptions(game).map(
+    (o) => `**${o.label}:** ${state.options[o.id] ? 'on' : 'off'} (\`/game option\`)`,
+  );
+  return [...stats, ...options];
+}
 
 function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`;

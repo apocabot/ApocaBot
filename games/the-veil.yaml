@@ -1,0 +1,351 @@
+# The Veil. Converted from v1 by scripts/convert-legacy.ts, then hand-reviewed (2026-12-06).
+# Field reference: schema/game.schema.ts. Check your edits with: npm run build:games
+id: the-veil
+name: The Veil
+icon: https://i.imgur.com/ML1mEvp.jpg
+credits: The Veil by Fraser Simons.
+features: [spikes]
+generators: cyberpunk
+stats:
+  - { id: mad, label: Mad, type: modifier, group: state }
+  - { id: peaceful, label: Peaceful, aliases: [peace], type: modifier, group: state }
+  - { id: sad, label: Sad, type: modifier, group: state }
+  - { id: joyful, label: Joyful, aliases: [joy], type: modifier, group: state }
+  - { id: scared, label: Scared, type: modifier, group: state }
+  - { id: powerful, label: Powerful, aliases: [power], type: modifier, group: state }
+  - id: harm
+    label: Harm
+    type: track
+    max: 5
+    can_exceed: true
+    notes: { 1: Light wound, 2: Moderate wound, 4: Critical wound!, 6: You are dead! }
+  - { id: xp, label: XP, type: track, max: 5, full_note: Advance! }
+campaign_stats:
+  - { id: prep, label: Prep, type: counter, min: 0 }
+relations:
+  - id: giri
+    label: Giri
+    description: Your Giri with other characters
+    kind: number
+    rollable: true
+    overflow: { at: 4, to: 0, mark: xp }
+categories:
+  - { id: basic, name: Basic Moves }
+  - { id: giri-and-peripheral, name: Giri and Peripheral Moves }
+moves:
+  - id: risk
+    name: Risk
+    category: basic
+    text: When you are aware of and act to avoid imminent danger, say how you do it and roll +STATE.
+    roll: { choose: state }
+    outcomes:
+      hit: On a 10+, you do as you describe and the danger doesn’t come to bear.
+      partial: On a 7–9, in the doing of it there will be a cost, complication, or choice introduced by the MC.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: probe
+    name: Probe
+    category: basic
+    text: |-
+      When you pay attention, study, or examine someone’s reactions during an interaction in an attempt to learn more about them, roll +STATE. You may be able to ask:
+      • Are you telling the truth?
+      • What are you really feeling?
+      • What do you intend to do?
+      • What do you wish I’d do?
+      • How could I get you to _____?
+    roll: { choose: state }
+    outcomes:
+      hit: |-
+        On a 10+, hold 3. Spend hold 1 for 1 to ask the following questions. When the interaction ends the hold expires.
+        • Are you telling the truth?
+        • What are you really feeling?
+        • What do you intend to do?
+        • What do you wish I’d do?
+        • How could I get you to _____?
+      partial: |-
+        On a 7–9, hold 1. Spend hold 1 for 1 to ask the following questions. When the interaction ends the hold expires.
+        • Are you telling the truth?
+        • What are you really feeling?
+        • What do you intend to do?
+        • What do you wish I’d do?
+        • How could I get you to _____?
+      miss: On a 6-, be prepared for the worst...
+
+  - id: lift-the-veil
+    name: Lift the Veil
+    aliases: [ltv, lift, liftveil, veil, lifttheveil]
+    category: basic
+    text: When you try to pierce the constant illusion of The Veil, search for information, or recall something you may already be privy to, roll +STATE.
+    roll: { choose: state }
+    outcomes:
+      hit: On a 10+, the MC will tell you something new and interesting about the current situation. The MC will give you good detail. On any roll the MC will ask you a question or two; answer them.
+      partial: On a 7–9, the MC will tell you something new and interesting about the current situation. The MC will give you an impression. On any roll the MC will ask you a question or two; answer them.
+      miss: On a 6-, the MC will ask you a question or two; answer them.
+
+  - id: analyze
+    name: Analyze
+    aliases: [ana]
+    category: basic
+    text: |-
+      When you use what you have at your disposal to assess a place or situation, roll +STATE. You may be able to ask:
+      • Where’s my best way out/way in/way past?
+      • How is ____ vulnerable to me?
+      • Which enemy is the biggest threat?
+      • What, if anything appears out of place?
+      • What’s my enemy’s true position?
+      • Is this going to get worse before it gets better?
+    roll: { choose: state }
+    outcomes:
+      hit: |-
+        On a 10+, ask 3. When you act on the answers given to you by the MC, take +1 forward.
+        • Where’s my best way out/way in/way past?
+        • How is ____ vulnerable to me?
+        • Which enemy is the biggest threat?
+        • What, if anything appears out of place?
+        • What’s my enemy’s true position?
+        • Is this going to get worse before it gets better?
+      partial: |-
+        On a 7–9, ask 2. When you act on the answers given to you by the MC, take +1 forward.
+        • Where’s my best way out/way in/way past?
+        • How is ____ vulnerable to me?
+        • Which enemy is the biggest threat?
+        • What, if anything appears out of place?
+        • What’s my enemy’s true position?
+        • Is this going to get worse before it gets better?
+      miss: On a 6-, be prepared for the worst...
+
+  - id: sway
+    name: Sway
+    category: basic
+    text: When you want to get an NPC to do something you want and their motivations don’t line up with yours, roll +STATE.
+    roll: { choose: state }
+    outcomes:
+      hit: |-
+        On a 10+, they do it and choose 1.
+        • You’re gonna owe them some serious Cred.
+        • Your own Giri is in question now.
+        • You’re gonna need to give them something now instead of later.
+        • You need to do them a favor first.
+        • You need to give a piece of yourself to them, body or heart.
+      partial: |-
+        On a 7–9, they do it and choose 2.
+        • You’re gonna owe them some serious Cred.
+        • Your own Giri is in question now.
+        • You’re gonna need to give them something now instead of later.
+        • You need to do them a favor first.
+        • You need to give a piece of yourself to them, body or heart.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: divert
+    name: Divert
+    aliases: [div]
+    category: basic
+    text: When you engage with someone in an attempt to distract, misdirect, or otherwise direct attention to yourself or elsewhere, roll +STATE.
+    roll: { choose: state }
+    outcomes:
+      hit: |-
+        On a 10+, pick 3.
+        • Your actions create an opportunity for you or someone else.
+        • You glean a flaw or weakness.
+        • They become confused or flustered.
+        • You’re able to slip away.
+      partial: |-
+        On a 7–9, pick 2.
+        • Your actions create an opportunity for you or someone else.
+        • You glean a flaw or weakness.
+        • They become confused or flustered.
+        • You’re able to slip away.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: ultimatum
+    name: Ultimatum
+    aliases: [ult]
+    category: basic
+    text: When you say what you want and what you will do if you don’t get it, roll +STATE.
+    roll: { choose: state }
+    outcomes:
+      hit: 'On a 10+, they have to choose: make you carry out your threat, or back down and give you what you want.'
+      partial: |-
+        On a 7–9, they have to choose: make you carry out your threat, or back down and give you what you want. They also have these options:
+        • Clearly remove themselves as a threat.
+        • Fortify themselves.
+        • Give you something they think you want.
+        • Attempt to remove you as a threat, after taking the established consequences.
+        • Tell you what you want to know (or what you want to hear).
+      miss: On a 6-, be prepared for the worst...
+
+  - id: neutralize
+    name: Neutralize
+    aliases: [neut, neutral]
+    category: basic
+    text: When you use force to attempt to neutralize a threat, take control of a situation, or maintain hold of something you have with the chance of taking harm yourself, roll +STATE.
+    roll: { choose: state }
+    outcomes:
+      hit: |-
+        On a 10+, you generate 3 hold and take no harm in the doing. Spend your hold 1 for 1 during the scene to:
+        • Inflict harm.
+        • Take away an advantage (requires 2 hold to be spent).
+        • Suffer little harm.
+        • Force a change of location (1 hold and the MC chooses the new location, 2 and you do).
+        • Impress, dismay or frighten your opponent.
+      partial: |-
+        On a 7–9, you generate 2 hold and you will take harm in the doing. Spend your hold 1 for 1 during the scene to:
+        • Inflict harm.
+        • Take away an advantage (requires 2 hold to be spent).
+        • Suffer little harm.
+        • Force a change of location (1 hold and the MC chooses the new location, 2 and you do).
+        • Impress, dismay or frighten your opponent.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: help-or-hinder
+    name: Help or Hinder
+    aliases: [hoh, helporhinder]
+    category: basic
+    text: When you act to help or impede another player character, say how you do so and roll +STATE.
+    roll: { choose: state }
+    outcomes:
+      hit: On a 10+, they take +1 (assist) or -2 (impede) to their roll.
+      partial: On a 7–9, they take +1 (assist) or -2 (impede) to their roll. You also expose yourself to danger, retribution or a cost.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: duel
+    name: Duel
+    category: basic
+    text: |-
+      When you initiate single combat with another, answer the following questions and take +1 forward for each answer in the affirmative. Then, roll +STATE +FORWARD.
+      • Do you currently have the upper hand?
+      • Are you better trained than them?
+      • Does your equipment give you a particular advantage for this conflict?
+    roll: { choose: state }
+    outcomes:
+      hit: |-
+        On a 10+, you generate 3 hold and your opponent generates 1. You may spend hold 1 for 1 at any time to do one thing on the following list as long as you justify your choice in the fiction.
+        • Inflict harm (minus armor if applicable).
+        • Block harm (reduces harm by half rounded down).
+        • Deflect all harm (choose twice).
+        • Force a change of location, or use the environment to an advantage (generates +1 hold for the next bout).
+      partial: |-
+        On a 7–9, both of you generate 2 hold. You may spend hold 1 for 1 at any time to do one thing on the following list as long as you justify your choice in the fiction.
+        • Inflict harm (minus armor if applicable).
+        • Block harm (reduces harm by half rounded down).
+        • Deflect all harm (choose twice).
+        • Force a change of location, or use the environment to an advantage (generates +1 hold for the next bout).
+      miss: |-
+        On a 6-, your opponent generates 3 hold and you generate 1. You may spend hold 1 for 1 at any time to do one thing on the following list as long as you justify your choice in the fiction.
+        • Inflict harm (minus armor if applicable).
+        • Block harm (reduces harm by half rounded down).
+        • Deflect all harm (choose twice).
+        • Force a change of location, or use the environment to an advantage (generates +1 hold for the next bout).
+
+  - id: string
+    name: String
+    category: giri-and-peripheral
+    text: When you deliberately go out of your way to do someone a solid, get them out of a tough spot, or anything else where both parties agree they are in your debt, mark down that you have 1 Giri on them.
+
+  - id: lean-on
+    name: Lean On
+    aliases: [lean, leanon]
+    category: giri-and-peripheral
+    text: |-
+      When you ask someone to do something you want and use Giri you have on them to make things square between yourselves while doing so, if they do it, you erase 1 Giri you marked with them for each thing you ask of them. Other characters might try to get out of debt with you, or you could cash in by having them:
+      • Bring you something they know you want.
+      • Fight for you, or put themselves in harm’s way.
+      • Transfer Giri owed to them to you.
+      • Answer questions or provide information you want.
+
+  - id: refute
+    name: Refute
+    aliases: [ref]
+    category: giri-and-peripheral
+    text: When an NPC or a PC has Giri on you and they use it in order to ask you to do something they want but you can’t or won’t do it, roll and add the number of Giri they have on you. You’ll have to make a promise in order to avoid your obligations; make it clear to them what your promise is. If they have 3 Giri or more on you, you cannot refuse them.
+    roll: plain
+    outcomes:
+      hit: On a 10+, they get an additional 2 Giri from you and need a concrete assurance right now to back up the promise.
+      partial: On a 7–9, they get an additional 1 Giri from you and it’s up to you whether or not you keep your promise later.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: leverage
+    name: Leverage
+    aliases: [lev, lever]
+    category: giri-and-peripheral
+    text: When you name someone who you have Giri on in order to get something you want, roll + the Giri you have on them (choose them with /move's with option).
+    roll: plain
+    outcomes:
+      hit: On a 10+, their name is enough to get you what you need and the Giri is still owed you.
+      partial: On a 7–9, in order for you to get what you want the debt might be considered settled if word gets back to them. The MC will tell you how much Giri is settled if it does.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: strategize
+    name: Strategize
+    aliases: [strat, prep, prepare, preparation]
+    category: giri-and-peripheral
+    text: |-
+      When you scrutinize, plan ahead, or confer with each other to achieve a common goal, you gain Preparation. If you prepare for a day or two in the fiction, take 1 Preparation. If you prepare for a week or longer, take 3. Whenever you enact your stratagem, any of you may spend 1 Preparation to take +1 forward on any roll when carrying out your plan.
+
+      Preparation is shared by the whole group: anyone can add to it or spend it with /stat shift prep.
+
+  - id: link
+    name: Link
+    category: giri-and-peripheral
+    text: When you introduce a new NPC to the game by name, look, and outlook, decide how you know them and feel about them and roll.
+    roll: { choose: state }
+    outcomes:
+      hit: On a 10+, the relationship is in good standing.
+      partial: On a 7–9, the relationship is strained or frayed in some way and they have 1 Giri on you.
+      miss: On a 6-, in addition to what the MC says, they also have 1 Giri on you.
+
+  - id: emporium
+    name: Emporium
+    aliases: [emp, empor]
+    category: giri-and-peripheral
+    text: |-
+      When you enter a place in order to find something not readily available, answer the following questions and take +1 for each:
+      • Is it a part of a corporation?
+      • Is it filled with a wide variety of merchants?
+      • Is it policed in some way?
+
+      Then, answer the following questions and take -1 for each:
+      • Are thieves and urchins circulating here?
+      • Is there a gang presence or other form of oppression here?
+      • Are you known to the sellers here?
+    roll: plain
+    outcomes:
+      hit: On a 10+, you find what you are looking for.
+      partial: |-
+        On a 7–9, the MC chooses one of the following:
+        • It costs 1 Cred more than you’d expect.
+        • They don’t have it, but they know someone who does.
+        • They just sold their last one to _____.
+        • They have something similar, but inferior.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: proxy
+    name: Proxy
+    aliases: [prox]
+    category: giri-and-peripheral
+    text: When you exchange Cred in order to have something brought to you, roll and add the number of Cred you spend doing so (max roll+3).
+    roll: plain
+    outcomes:
+      hit: On a 10+, it comes to you, no strings attached.
+      partial: On a 7–9, it comes to you, or something that is pretty close, but there is an additional cost to the endeavor; the MC will tell you what it is.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: spikes
+    name: Spikes
+    aliases: [spike]
+    category: basic
+    text: |-
+      Any time you roll a move with an emotional State, you gain a Spike in that State. The bot adds it for you when you roll a State with /move, and shows the current Spikes on your character sheet and in the roll.
+
+      After you resolve a move, you may choose an opposing State to mitigate, and remove an emotional Spike from that State (for example, remove a Spike from Sad if you just rolled with Joyful).
+
+      When you hit five Spikes in one State (•••••), that State becomes locked at +1 and all other States locked at -2. If you continue to use the Spiked State, it will roll as +1 and alleviate by one • each time you use it. If you use a different State while Spiked, it will roll as -2, but will clear the locked State.
+
+  - id: giri
+    name: Giri
+    aliases: [printgiri]
+    category: giri-and-peripheral
+    text: |-
+      Giri is a commodity, except it tracks debts, obligations, social standing, and sometimes honor or face.
+
+      Track the Giri you have on other characters with /giri. To add your Giri with someone to a roll (for example, when you **Leverage** them), choose them with /move's with option.

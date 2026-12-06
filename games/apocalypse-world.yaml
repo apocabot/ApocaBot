@@ -1,0 +1,478 @@
+# Apocalypse World. Converted from v1 by scripts/convert-legacy.ts, then hand-reviewed (2026-12-06).
+# Field reference: schema/game.schema.ts. Check your edits with: npm run build:games
+id: apocalypse-world
+name: Apocalypse World
+icon: https://i.imgur.com/axsiHTi.png
+credits: Apocalypse World by D. Vincent Baker and Meguey Baker.
+stats:
+  - { id: cool, label: COOL, type: modifier }
+  - { id: hard, label: HARD, type: modifier }
+  - { id: hot, label: HOT, type: modifier }
+  - { id: sharp, label: SHARP, type: modifier }
+  - { id: weird, label: WEIRD, type: modifier }
+  - { id: exp, label: EXP, type: track, max: 5, full_note: Improve! }
+  - id: harm
+    label: Harm
+    type: clock
+    labels:
+      - It's 0 o'clock
+      - It's 3 o'clock
+      - It's 6 o'clock
+      - It's 9 o'clock
+      - It's 10 o'clock. This is serious.
+      - It's 11 o'clock. Things are looking bad.
+      - It's 12 o'clock. Life has become untenable.
+relations:
+  - id: hx
+    label: Hx
+    description: Your Hx with other characters
+    kind: number
+    rollable: true
+    overflow: { at: 4, to: 1, mark: exp }
+    underflow: { at: -3, to: 0, mark: exp }
+categories:
+  - { id: basic, name: Basic Moves }
+  - { id: peripheral, name: Peripheral Moves }
+  - { id: battle, name: Battle Moves }
+moves:
+  - id: act-under-fire
+    name: Act Under Fire
+    aliases: [act, actunderfire, underfire, fire]
+    category: basic
+    text: When you do something under fire, or dig in to endure fire, roll+cool.
+    roll: cool
+    outcomes:
+      critical: On a 12+, you transcend the danger, the pressure, the possibility of harm. You do what you set out to do, and the MC will offer you a better outcome, true beauty, or a moment of grace.
+      hit: On a 10+, you do it.
+      partial: 'On a 7–9, you flinch, hesitate, or stall: the MC can offer you a worse outcome, a hard bargain, or an ugly choice.'
+      miss: On a 6-, be prepared for the worst...
+
+  - id: go-aggro
+    name: Go Aggro
+    aliases: [goaggro, go, aggro]
+    category: basic
+    text: When you go aggro on someone, roll+hard.
+    roll: hard
+    outcomes:
+      critical: On a 12+, your opponent has to cave and do what you want. You've overwhelmed them; they can't possibly bring themselves to force your hand.
+      hit: |-
+        On a 10+, your opponent can either:
+        - Force your hand and suck it up.
+        - Cave and do what you want.
+      partial: |-
+        On a 7–9, your opponent can choose one of the following:
+        - Force your hand and suck it up.
+        - Cave and do what you want.
+        - Get the hell out of your way.
+        - Barricade themselves securely in.
+        - Give you something they think you want, or tell you what you want to hear.
+        - Back off calmly, hands where you can see.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: seduce-or-manipulate
+    name: Seduce or Manipulate
+    aliases: [seduce, manipulate, seduceormanipulate]
+    category: basic
+    text: When you try to seduce, manipulate, bluff, fast-talk, or lie to someone, tell them what you want them to do, give them a reason, and roll+hot.
+    roll: hot
+    outcomes:
+      critical: |-
+        On a 12+, only if they're an NPC, they do it, and furthermore you change their nature. Choose one of the following; tell the MC to erase their threat type altogether and write it in instead.
+        - **ally: friend** (impulse: to back you up)
+        - **ally: lover** (impulse: to give you shelter & comfort)
+        - **ally: right hand** (impulse: to follow through on your intentions)
+        - **ally: representative** (impulse: to pursue your interests in your absence)
+        - **ally: guardian** (impulse: to intercept danger)
+        - **ally: confidante** (impulse: to give you advice, perspective, or absolution)
+      hit: |-
+        On a 10+,
+        - For NPCs: they'll go along with you, unless or until some fact or action betrays the reason you gave them.
+        - For PCs, **both**: if they go along with you, they mark experience, **and** if they refuse, erase one of their stat highlights for the remainder of the session. What they do then is up to them.
+      partial: |-
+        On a 7–9,
+        - For NPCs: they'll go along with you, but they need some concrete assurance, corroboration, or evidence first.
+        - For PCs, **either**: if they go along with you, they mark experience, **or** if they refuse, erase one of their stat highlights for the remainder of the session. What they do then is up to them.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: help-or-interfere
+    name: Help or Interfere
+    aliases: [hoi, interfere, helporinterfere]
+    category: basic
+    text: When you help or interfere with someone who's making a roll, roll+Hx (your Hx with them).
+    roll: plain
+    outcomes:
+      hit: On a 10+, they take +2 (help) or -2 (interfere) to their roll.
+      partial: On a 7–9, they take +1 (help) or -1 (interfere) to their roll.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: read-a-sitch
+    name: Read a Sitch
+    aliases: [readsitch, readasitch, sitch]
+    category: basic
+    text: |-
+      When you read a charged situation, roll+sharp. You may ask:
+      - Where's my best escape route / way in / way past?
+      - Which enemy is the most vulnerable to me?
+      - Which enemy is the biggest threat?
+      - What should I be on the lookout for?
+      - What's my enemy's true position?
+      - Who's in control here?
+    roll: sharp
+    outcomes:
+      critical: On a 12+, you can ask the MC any 3 questions. Whenever you act on one of the MC's answers, take +1.
+      hit: |-
+        On a 10+, ask 3 questions from the list below. Whenever you act on one of the MC's answers, take +1.
+        - Where's my best escape route / way in / way past?
+        - Which enemy is the most vulnerable to me?
+        - Which enemy is the biggest threat?
+        - What should I be on the lookout for?
+        - What's my enemy's true position?
+        - Who's in control here?
+      partial: |-
+        On a 7–9, ask 1 question from the list below. Whenever you act on one of the MC's answers, take +1.
+        - Where's my best escape route / way in / way past?
+        - Which enemy is the most vulnerable to me?
+        - Which enemy is the biggest threat?
+        - What should I be on the lookout for?
+        - What's my enemy's true position?
+        - Who's in control here?
+      miss: |-
+        On a 6-, ask 1 question from the list below, but be prepared for the worst.
+        - Where's my best escape route / way in / way past?
+        - Which enemy is the most vulnerable to me?
+        - Which enemy is the biggest threat?
+        - What should I be on the lookout for?
+        - What's my enemy's true position?
+        - Who's in control here?
+
+  - id: read-a-person
+    name: Read a Person
+    aliases: [readperson, readaperson, person]
+    category: basic
+    text: |-
+      When you read a person in a charged interaction, roll+sharp. You may ask:
+      - Is your character telling the truth?
+      - What's your character really feeling?
+      - What does your character intend to do?
+      - What does your character wish I'd do?
+      - How could I get your character to -- ?
+    roll: sharp
+    outcomes:
+      critical: On a 12+, hold 3. While you're interacting with them, you may spend your hold to ask their player any questions, 1 for 1.
+      hit: |-
+        On a 10+, hold 3. While you're interacting with them, you may spend your hold to ask their player any of the following questions, 1 for 1:
+        - Is your character telling the truth?
+        - What's your character really feeling?
+        - What does your character intend to do?
+        - What does your character wish I'd do?
+        - How could I get your character to -- ?
+      partial: |-
+        On a 7–9, hold 1. While you're interacting with them, you may spend your hold to ask their player any of the following questions, 1 for 1:
+        - Is your character telling the truth?
+        - What's your character really feeling?
+        - What does your character intend to do?
+        - What does your character wish I'd do?
+        - How could I get your character to -- ?
+      miss: |-
+        On a 6-, hold 1. While you're interacting with them, you may spend your hold to ask their player any of the following questions, 1 for 1, but be prepared for the worst:
+        - Is your character telling the truth?
+        - What's your character really feeling?
+        - What does your character intend to do?
+        - What does your character wish I'd do?
+        - How could I get your character to -- ?
+
+  - id: open-your-brain
+    name: Open Your Brain
+    aliases: [open, openbrain, openyourbrain, brain]
+    category: basic
+    text: When you open your brain to the world's psychic maelstrom, roll+weird.
+    roll: weird
+    outcomes:
+      critical: On a 12+, you reach through the world's psychic maelstrom to what's beyond.
+      hit: On a 10+, the MC tells you something new and interesting about the current situation in good detail, and might ask you a question or two. If you already know all there is to know, the MC will tell you that.
+      partial: On a 7–9, the MC gives you an impression of something new and interesting about the current situation, and might ask you a question or two. If you already know all there is to know, the MC will tell you that.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: end-session
+    name: End Session
+    aliases: [session, endsession, sessionend]
+    category: basic
+    text: At the end of every session, choose a character who knows you better than they used to. If there’s more than one, choose one at your whim. Tell that player to **add +1 to their Hx with you** on their sheet. If this brings them to **Hx+4**, they **reset to Hx+1 (and therefore mark experience)**. If no one knows you better, choose a character who doesn’t know you as well as they thought, or choose any character at your whim. Tell that player to **take -1 to their Hx with you** on their sheet. If this brings them to **Hx-3**, they **reset to Hx+0 (and therefore mark experience)**.
+
+  - id: suffer-harm
+    name: Suffer Harm
+    aliases: [suffer, sufferharm, harm]
+    category: peripheral
+    text: When you suffer harm, roll+harm suffered (after armor, if you're wearing any).
+    roll: plain
+    outcomes:
+      hit: |-
+        On a 10+, the MC can choose one:
+        - You're out of action: unconscious, trapped, incoherent, or panicked.
+        - It's worse than it seemed. Take an additional 1-harm.
+        - Choose 2 from the list below:
+          - You lose your footing.
+          - You lose your grip on whatever you're holding.
+          - You lose track of someone or something you're attending to.
+          - You miss noticing something important.
+      partial: |-
+        On a 7–9, the MC can choose 1:
+        - You lose your footing.
+        - You lose your grip on whatever you're holding.
+        - You lose track of someone or something you're attending to.
+        - You miss noticing something important.
+      miss: |-
+        On a 6-, the MC can choose 1 from the list below. If she does, you take -1 harm.
+        - You lose your footing.
+        - You lose your grip on whatever you're holding.
+        - You lose track of someone or something you're attending to.
+        - You miss noticing something important.
+
+  - id: shop-at-market
+    name: Shop at Market
+    aliases: [market, shop, shopatmarket]
+    category: peripheral
+    text: When you go into a holding's bustling market, looking for some particular thing to buy, and it's not obvious whether you should be able to just go buy one like that, roll+sharp.
+    roll: sharp
+    outcomes:
+      hit: On a 10+, yes, you can just go buy it like that.
+      partial: |-
+        On a 7–9, the MC chooses 1:
+        - It costs 1-barter more than you'd expect.
+        - It's not openly for sale, but you find someone who can lead you to someone selling it.
+        - It's not openly for sale, but you find someone who sold it recently, who may be willing to introduce you to their previous buyer.
+        - It's not available for sale, but you find something similar. Will it do?
+      miss: |-
+        On a 6-, the MC chooses 1 from the list, plus it costs 1-barter more.
+        - It's not openly for sale, but you find someone who can lead you to someone selling it.
+        - It's not openly for sale, but you find someone who sold it recently, who may be willing to introduce you to their previous buyer.
+        - It's not available for sale, but you find something similar. Will it do?
+
+  - id: drop-jingle
+    name: Drop Jingle
+    aliases: [dropjingle, drop, jingle]
+    category: peripheral
+    text: When you make known that you want a thing and drop jingle to speed it on its way, roll+barter spent (max roll+3). It has to be a thing you could legitimately get this way.
+    roll: plain
+    outcomes:
+      hit: On a 10+, it comes to you, no strings attached.
+      partial: On a 7–9, it comes to you, or something pretty close.
+      miss: On a 6-, it comes to you, but with strings very much attached.
+
+  - id: insight
+    name: Insight
+    aliases: [sight]
+    category: peripheral
+    text: When you are able to go to someone for insight, ask them what they think your best course is, and the MC will tell you. If you pursue that course, take +1 to any rolls you make in the pursuit. If you pursue that course but don't accomplish your ends, you mark experience.
+
+  - id: augury
+    name: Augury
+    category: peripheral
+    text: When you are able to use something for augury, roll+weird.
+    roll: weird
+    outcomes:
+      hit: |-
+        On a 10+, choose 1:
+        - Reach through the world’s psychic maelstrom to something or someone connected to it.
+        - Isolate and protect a person or thing from the world’s psychic maelstrom.
+        - Isolate and contain a fragment of the world’s psychic maelstrom itself.
+        - Insert information into the world’s psychic maelstrom.
+        - Open a window into the world’s psychic maelstrom.
+
+        By default, the effect lasts only as long as you maintain it, will reach only shallowly into the world’s psychic maelstrom as it is local to you, and will bleed instability. On a 10+, choose 2 of the following:
+        - It’ll persist (for a while) without your actively maintaining it.
+        - It reaches deep into the world’s psychic maelstrom.
+        - It reaches broadly throughout the world’s psychic maelstrom.
+        - It’s stable and contained, no bleeding.
+      partial: |-
+        On a 7–9, choose 1:
+        - Reach through the world’s psychic maelstrom to something or someone connected to it.
+        - Isolate and protect a person or thing from the world’s psychic maelstrom.
+        - Isolate and contain a fragment of the world’s psychic maelstrom itself.
+        - Insert information into the world’s psychic maelstrom.
+        - Open a window into the world’s psychic maelstrom.
+
+        By default, the effect lasts only as long as you maintain it, will reach only shallowly into the world’s psychic maelstrom as it is local to you, and will bleed instability. On a 7–9, choose 1 of the following:
+        - It’ll persist (for a while) without your actively maintaining it.
+        - It reaches deep into the world’s psychic maelstrom.
+        - It reaches broadly throughout the world’s psychic maelstrom.
+        - It’s stable and contained, no bleeding.
+      miss: On a 6-, whatever bad happens, your antenna takes the brunt of it.
+
+  - id: seize-by-force
+    name: Seize by Force
+    aliases: [seize, seizebyforce, seizeforce]
+    category: battle
+    text: To seize something by force, exchange harm, but first roll+hard.
+    roll: hard
+    outcomes:
+      hit: |-
+        On a 10+, choose 3:
+        - You inflict terrible harm (+1harm).
+        - You suffer little harm (-1harm).
+        - You take definite and undeniable control of it.
+        - You impress, dismay, or frighten your enemy.
+      partial: |-
+        On a 7–9, choose 2:
+        - You inflict terrible harm (+1harm).
+        - You suffer little harm (-1harm).
+        - You take definite and undeniable control of it.
+        - You impress, dismay, or frighten your enemy.
+      miss: |-
+        On a 6-, choose 1:
+        - You inflict terrible harm (+1harm).
+        - You suffer little harm (-1harm).
+        - You take definite and undeniable control of it.
+        - You impress, dismay, or frighten your enemy.
+
+  - id: single-combat
+    name: Single Combat
+    aliases: [single, combat, singlecombat]
+    category: battle
+    text: When you do single combat with someone, no quarter, exchange harm but first roll+hard.
+    roll: hard
+    outcomes:
+      hit: |-
+        On a 10+, both:
+        - You inflict terrible harm (+1harm).
+        - You suffer little harm (-1harm).
+      partial: |-
+        On a 7–9, choose 1:
+        - You inflict terrible harm (+1harm).
+        - You suffer little harm (-1harm).
+      miss: |-
+        On a 6-, your opponent chooses 1 against you:
+        - You inflict terrible harm (+1harm).
+        - You suffer little harm (-1harm).
+
+  - id: lay-down-fire
+    name: Lay Down Fire
+    aliases: [lay, laydown, laydownfire]
+    category: battle
+    text: |-
+      When you lay down fire, roll+hard. You may:
+      - You provide covering fire, allowing another character to move or act freely.
+      - You provide supporting fire, giving another PC +1choice to their own battle move.
+      - You provide suppressing fire, denying another character to move or act freely. (If a PC, they may still act under fire.)
+      - You take an opportune shot, inflicting harm (but -1harm) on an enemy within your reach.
+    roll: hard
+    outcomes:
+      hit: |-
+        On a 10+, choose 3:
+        - You provide covering fire, allowing another character to move or act freely.
+        - You provide supporting fire, giving another PC +1choice to their own battle move.
+        - You provide suppressing fire, denying another character to move or act freely. (If a PC, they may still act under fire.)
+        - You take an opportune shot, inflicting harm (but -1harm) on an enemy within your reach.
+      partial: |-
+        On a 7–9, choose 2:
+        - You provide covering fire, allowing another character to move or act freely.
+        - You provide supporting fire, giving another PC +1choice to their own battle move.
+        - You provide suppressing fire, denying another character to move or act freely. (If a PC, they may still act under fire.)
+        - You take an opportune shot, inflicting harm (but -1harm) on an enemy within your reach.
+      miss: |-
+        On a 6-, choose 1:
+        - You provide covering fire, allowing another character to move or act freely.
+        - You provide supporting fire, giving another PC +1choice to their own battle move.
+        - You provide suppressing fire, denying another character to move or act freely. (If a PC, they may still act under fire.)
+        - You take an opportune shot, inflicting harm (but -1harm) on an enemy within your reach.
+
+  - id: stand-overwatch
+    name: Stand Overwatch
+    aliases: [stand, watch, standoverwatch]
+    category: battle
+    text: When you stand overwatch for an ally, roll+cool.
+    roll: cool
+    outcomes:
+      hit: |-
+        On a 10+, if anyone attacks or interferes with your ally, you attack them and inflict harm as established, as well as warning your ally. You also choose 1:
+        - ...And you inflict your harm before they can carry out their attack or interference.
+        - ...And you inflict terrible harm (+1harm).
+      partial: On a 7–9, if anyone attacks or interferes with your ally, you attack them and inflict harm as established, as well as warning your ally.
+      miss: On a 6-, you were able to warn your ally but not attack your enemy.
+
+  - id: keep-an-eye-out
+    name: Keep an Eye Out
+    aliases: [eye, keepaneyeout, keepeyeout, eyeout]
+    category: battle
+    text: |-
+      When you keep an eye out for what's coming, roll+sharp. Spend hold to:
+      - Direct a PC ally's attention to an enemy. If they make a battle move against that enemy, they get +1choice to their move.
+      - Give a PC ally an order, instruction, or suggestion. If they do it, they get +1 to any rolls they make in the effort.
+      - Direct an ally's attention to an enemy. If they attack that enemy, they inflict +1harm.
+      - Direct an ally's attention to a danger. They take -1harm from that danger.
+    roll: sharp
+    outcomes:
+      hit: |-
+        On a 10+, hold 3. During the battle, spend your hold, 1 for 1, to ask the MC what's coming and choose 1:
+        - Direct a PC ally's attention to an enemy. If they make a battle move against that enemy, they get +1choice to their move.
+        - Give a PC ally an order, instruction, or suggestion. If they do it, they get +1 to any rolls they make in the effort.
+        - Direct an ally's attention to an enemy. If they attack that enemy, they inflict +1harm.
+        - Direct an ally's attention to a danger. They take -1harm from that danger.
+      partial: |-
+        On a 7–9, hold 2. During the battle, spend your hold, 1 for 1, to ask the MC what's coming and choose 1:
+        - Direct a PC ally's attention to an enemy. If they make a battle move against that enemy, they get +1choice to their move.
+        - Give a PC ally an order, instruction, or suggestion. If they do it, they get +1 to any rolls they make in the effort.
+        - Direct an ally's attention to an enemy. If they attack that enemy, they inflict +1harm.
+        - Direct an ally's attention to a danger. They take -1harm from that danger.
+      miss: |-
+        On a 6-, hold 1. During the battle, spend your hold, 1 for 1, to ask the MC what's coming and choose 1:
+        - Direct a PC ally's attention to an enemy. If they make a battle move against that enemy, they get +1choice to their move.
+        - Give a PC ally an order, instruction, or suggestion. If they do it, they get +1 to any rolls they make in the effort.
+        - Direct an ally's attention to an enemy. If they attack that enemy, they inflict +1harm.
+        - Direct an ally's attention to a danger. They take -1harm from that danger.
+
+  - id: bait-a-trap
+    name: Bait a Trap
+    aliases: [bait, trap, baitatrap]
+    category: battle
+    text: When you're the bait, roll+cool.
+    roll: cool
+    outcomes:
+      hit: |-
+        On a 10+, choose 2:
+        - You draw your prey all the way into the trap. Otherwise, they only approach.
+        - Your prey doesn't suspect you. Otherwise, they're wary and alert.
+        - You don't expose yourself to extra risk. Otherwise, any harm your prey inflicts is +1.
+      partial: |-
+        On a 7–9, choose 1:
+        - You draw your prey all the way into the trap. Otherwise, they only approach.
+        - Your prey doesn't suspect you. Otherwise, they're wary and alert.
+        - You don't expose yourself to extra risk. Otherwise, any harm your prey inflicts is +1.
+      miss: |-
+        On a 6-, the MC chooses 1 for you:
+        - You draw your prey all the way into the trap. Otherwise, they only approach.
+        - Your prey doesn't suspect you. Otherwise, they're wary and alert.
+        - You don't expose yourself to extra risk. Otherwise, any harm your prey inflicts is +1.
+
+  - id: hunt-prey
+    name: Hunt Prey
+    aliases: [hunt, huntprey, prey]
+    category: battle
+    text: When you're the cat, roll+cool.
+    roll: cool
+    outcomes:
+      hit: On a 10+, you catch your prey out. You've driven them first to a place of your choosing; say where.
+      partial: On a 7–9, you catch your prey out. You've had to follow them where they wanted to go; they say where.
+      miss: On a 6-, your prey escapes you.
+
+  - id: escape-a-hunter
+    name: Escape a Hunter
+    aliases: [escape, escapehunter, escapeahunter]
+    category: battle
+    text: When you're the mouse, roll+cool.
+    roll: cool
+    outcomes:
+      hit: On a 10+, you escape clean and leave your hunter hunting.
+      partial: On a 7–9, your hunter catches you out, but only after you've led them to a place of your choosing; say where.
+      miss: On a 6-, your hunter catches you out and the MC says where.
+
+  - id: turn-the-tables
+    name: Turn the Tables
+    aliases: [turn, turntables, turnthetables]
+    category: battle
+    text: When it's not certain whether you're the cat or the mouse, roll+sharp.
+    roll: sharp
+    outcomes:
+      hit: On a 10+, you decide if you're the cat or the mouse. You take +1 forward as well.
+      partial: On a 7–9, you decide if you're the cat or the mouse.
+      miss: On a 6-, you're the mouse.

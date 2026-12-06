@@ -23,6 +23,12 @@ import { UserError } from '../errors.js';
 import { choosableStats, findMove, searchMoves, type Game, type Move } from '../games/index.js';
 import { slugify } from './customMove.js';
 import { findTable, myCharacter, requireTable, speaker, type Table } from './context.js';
+import { onMissActive } from './game.js';
+import { rollableEntries } from './relations.js';
+import { getCampaignState } from '../db/campaigns.js';
+import { updateCharacter, type Character } from '../db/characters.js';
+import { findEntry } from '../engine/relations.js';
+import { describeChange, shiftOne } from '../engine/sheet.js';
 import type { Command } from './types.js';
 
 export const BAND_LABELS: Record<Band, string> = {
@@ -40,6 +46,8 @@ interface MoveRequest {
   ref: string;
   stat?: string;
   bonus?: string;
+  /** Name of someone to add a rollable relation with (Hx, Strings...). */
+  with?: string;
 }
 
 type Found = { kind: 'game'; move: Move } | { kind: 'custom'; move: CustomMove };
@@ -71,6 +79,13 @@ export function makeMoveCommand(rng: Rng = cryptoRng): Command {
           autocomplete: true,
           max_length: 30,
         },
+        {
+          type: ApplicationCommandOptionType.String,
+          name: 'with',
+          description: 'Add your Hx, Strings, Links or Giri with someone',
+          autocomplete: true,
+          max_length: 60,
+        },
       ],
       integration_types: [ApplicationIntegrationType.GuildInstall],
       contexts: [InteractionContextType.Guild],
@@ -82,13 +97,19 @@ export function makeMoveCommand(rng: Rng = cryptoRng): Command {
         ref: opts.string('name') ?? '',
         stat: opts.string('stat'),
         bonus: opts.string('bonus'),
+        with: opts.string('with'),
       });
     },
 
     /** "Roll this move": the clicker rolls the same move with the same stat and bonus. */
     button({ interaction, env, payload }) {
-      const [ref = '', stat = '', bonus = ''] = payload.split('|');
-      return runMove(interaction, env, rng, { ref, stat: stat || undefined, bonus: bonus || undefined });
+      const [ref = '', stat = '', bonus = '', withName = ''] = payload.split('|');
+      return runMove(interaction, env, rng, {
+        ref,
+        stat: stat || undefined,
+        bonus: bonus || undefined,
+        with: withName || undefined,
+      });
     },
 
     async autocomplete({ interaction, env }) {
@@ -99,6 +120,16 @@ export function makeMoveCommand(rng: Rng = cryptoRng): Command {
       if (opts.focused === 'stat') {
         const found = await findAny(env, table, opts.string('name') ?? '');
         return statChoices(table.game, found?.kind === 'game' ? found.move : undefined, typed);
+      }
+      if (opts.focused === 'with') {
+        const mine = await myCharacter(interaction, env, table);
+        return rollableEntries(table.game, mine?.features.relations)
+          .filter(({ entry }) => entry.name.toLowerCase().includes(typed.toLowerCase()))
+          .slice(0, 25)
+          .map(({ relation, entry }) => ({
+            name: `${entry.name} (${relation.label} ${entry.value})`,
+            value: entry.name,
+          }));
       }
       const t = typed.toLowerCase();
       const customs = (await listCustomMoves(env.DB, table.campaign.id))
@@ -118,7 +149,13 @@ async function runMove(interaction: APIInteraction, env: AppEnv, rng: Rng, req: 
     throw new UserError(`${game.name} has no move matching \`${req.ref}\`, and there's no custom move by that name.`);
 
   const character = await myCharacter(interaction, env, table);
-  const input: MoveInput = { stats: character?.stats, chosenStat: req.stat, bonus: req.bonus };
+  const input: MoveInput = {
+    stats: character?.stats,
+    chosenStat: req.stat,
+    bonus: req.bonus,
+    extras: req.with ? [withBonus(game, character, req.with)] : [],
+    features: character?.features,
+  };
   let result: MoveResult;
   let hint: string | undefined;
   try {
@@ -137,16 +174,25 @@ async function runMove(interaction: APIInteraction, env: AppEnv, rng: Rng, req: 
   if (hint) parts.push('', `*${hint}*`);
   if (result.kind !== 'text') parts.push('', `🎲 ${describeRoll(result.roll)} = **${result.roll.total}**`);
   if (result.kind === 'banded') {
-    parts.push(`**${BAND_LABELS[result.band]}**`);
+    parts.push(`**${BAND_LABELS[result.band].replace('12+', `${game.critical_at}+`)}**`);
     if (result.outcome) parts.push(result.outcome);
-    if (result.advancedNote) parts.push('', `**12+, if you've advanced this move:** ${result.advancedNote}`);
+    if (result.advancedNote) {
+      parts.push('', `**${game.critical_at}+, if you've advanced this move:** ${result.advancedNote}`);
+    }
+  }
+  if (result.kind !== 'text' && character) {
+    const effects = await saveEffects(env, table, character.user_id, result);
+    if (effects.length) parts.push('', ...effects.map((e) => `*${e}*`));
   }
 
   const ref = found.kind === 'game' ? found.move.id : `${CUSTOM}${found.move.slug}`;
   const button =
     result.kind === 'text'
       ? undefined
-      : buttonRow('Roll this move', customId('move', 'roll', [ref, req.stat ?? '', req.bonus ?? ''].join('|')));
+      : buttonRow(
+          'Roll this move',
+          customId('move', 'roll', [ref, req.stat ?? '', req.bonus ?? '', req.with ?? ''].join('|')),
+        );
   return reply(
     {
       author: { name: speaker(interaction, character) },
@@ -157,6 +203,49 @@ async function runMove(interaction: APIInteraction, env: AppEnv, rng: Rng, req: 
     },
     button ? { components: [button] } : {},
   );
+}
+
+/** The value of a rollable relation (Hx, Strings, Links, Giri) with someone, as a roll term. */
+function withBonus(game: Game, character: Character | null, name: string) {
+  if (!character)
+    throw new NoCharacterError('You need a character to roll with someone. Create one with `/character new`.');
+  const rollable = game.relations.filter((r) => r.rollable);
+  if (!rollable.length) throw new UserError(`${game.name} has nothing to roll with someone.`);
+  for (const r of rollable) {
+    for (const side of Object.keys(character.features.relations?.[r.id] ?? {})) {
+      const entry = findEntry(character.features.relations?.[r.id], side, name);
+      if (entry) return { label: `${r.label} with ${entry.name}`, value: entry.value };
+    }
+  }
+  return { label: `${rollable[0]!.label} with ${name.trim()} (none recorded)`, value: 0 };
+}
+
+/**
+ * Saves what a roll changed: spikes (The Veil) and marking a track on a miss (e.g. Masks
+ * Potential, when the table has that rule on). Returns lines to show.
+ */
+async function saveEffects(env: AppEnv, table: Table, user: string, result: Exclude<MoveResult, { kind: 'text' }>) {
+  const { game } = table;
+  const notes = [...result.notes];
+  const missMark =
+    result.kind === 'banded' &&
+    result.band === 'miss' &&
+    game.on_miss &&
+    onMissActive(game, (await getCampaignState(env.DB, table.campaign.id)).options)
+      ? game.stats.find((s) => s.id === game.on_miss!.mark)
+      : undefined;
+  if (!result.spikes && !missMark) return notes;
+  const updated = await updateCharacter(env.DB, table.campaign.id, user, (c) => {
+    const stats = { ...c.stats };
+    const change = missMark ? shiftOne(game, stats, missMark, 1) : undefined;
+    return { stats, features: result.spikes ? { ...c.features, spikes: result.spikes } : c.features, result: change };
+  });
+  if (updated?.result) {
+    notes.push(
+      `Missed: marked ${describeChange(game, updated.result, updated.before.stats, updated.after.stats).replace(/\*\*/g, '')}`,
+    );
+  }
+  return notes;
 }
 
 /** Resolves a move reference: autocomplete value, game move id, custom move name, or search. */

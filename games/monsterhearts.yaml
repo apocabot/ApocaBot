@@ -1,0 +1,219 @@
+# Monsterhearts. Converted from v1 by scripts/convert-legacy.ts, then hand-reviewed (2026-12-06).
+# Field reference: schema/game.schema.ts. Check your edits with: npm run build:games
+id: monsterhearts
+name: Monsterhearts
+icon: https://i.imgur.com/T6tTf9N.jpg
+credits: Monsterhearts by Avery Alder.
+on_miss: { mark: exp, label: Experience on a miss }
+stats:
+  - { id: hot, label: Hot, type: modifier }
+  - { id: cold, label: Cold, type: modifier }
+  - { id: volatile, label: Volatile, aliases: [vol], type: modifier }
+  - { id: dark, label: Dark, type: modifier }
+  - { id: harm, label: Harm, type: track, max: 4 }
+  - { id: exp, label: Experience, aliases: [xp], type: track, max: 5, full_note: Advance! }
+  - { id: conditions, label: Conditions, aliases: [cond], type: checks }
+relations:
+  - id: strings
+    label: Strings
+    description: Your Strings on other characters
+    kind: count
+    rollable: true
+    spend_text: |-
+      When you spend a String on someone, choose one:
+      • Tempt them to do what you want
+      • Give them a Condition
+      • Add 1 to your roll against them
+      • Add 1 to the harm you deal them
+categories:
+  - { id: basic, name: Basic Moves }
+  - { id: growing-up, name: Growing Up Moves }
+  - { id: strings-and-harm, name: Strings and Harm }
+moves:
+  - id: turn-someone-on
+    name: Turn Someone On
+    aliases: [tso, turnon, turnsomeoneon]
+    category: basic
+    text: When you turn someone on, roll with Hot.
+    roll: hot
+    outcomes:
+      hit: |-
+        On a 10 up, gain a String on them and they choose a reaction from below:
+        • I give myself to you
+        • I promise something I think you want, or
+        • I get embarrassed and act awkward.
+      partial: |-
+        On a 7-9, they can either give you a String or choose one of the reactions:
+        • I give myself to you
+        • I promise something I think you want, or
+        • I get embarrassed and act awkward.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: shut-someone-down
+    name: Shut Someone Down
+    aliases: [ssd, shutdown, shutsomeonedown]
+    category: basic
+    text: When you shut someone down, roll with Cold.
+    roll: cold
+    outcomes:
+      hit: |-
+        On a 10 up, choose one from below:
+        • They lose a String on you,
+        • If they have no Strings on you, gain one on them,
+        • They gain a Condition, or
+        • You take 1 Forward.
+      partial: |-
+        On a 7-9, choose one from below, but you come across poorly, and they give you a Condition in return:
+        • They lose a String on you,
+        • If they have no Strings on you, gain one on them,
+        • They gain a Condition, or
+        • You take 1 Forward.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: keep-your-cool
+    name: Keep Your Cool
+    aliases: [kyc, keepcool, keepyourcool]
+    category: basic
+    text: When you keep your cool and act despite fear, name what you’re afraid of, roll with Cold.
+    roll: cold
+    outcomes:
+      hit: 'On a 10 up, you keep your cool and gain insight: ask the MC a question about the situation and take 1 Forward to acting on that information.'
+      partial: On a 7-9, the MC will tell you how your actions would leave you vulnerable, and you can choose to back down or go through with it.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: lash-out-physically
+    name: Lash Out Physically
+    aliases: [lop, lashout, lashoutphysically]
+    category: basic
+    text: When you lash out physically, roll with Volatile.
+    roll: volatile
+    outcomes:
+      hit: On a 10 up, you deal them harm, and they choke up momentarily before they can react.
+      partial: |-
+        On a 7-9, you harm them but choose one:
+        • They learn something about your true nature and gain a String on you,
+        • The MC decides how bad the harm turns out,
+        • You become your Darkest Self
+      miss: On a 6-, be prepared for the worst...
+
+  - id: run-away
+    name: Run Away
+    aliases: [run, away, runaway]
+    category: basic
+    text: When you run away, roll with Volatile.
+    roll: volatile
+    outcomes:
+      hit: On a 10 up, you get away to a safe place.
+      partial: |-
+        On a 7-9, you get away but choose one:
+        • You run into something worse,
+        • You cause a big scene, or
+        • You leave something behind.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: gaze-into-the-abyss
+    name: Gaze into the Abyss
+    aliases: [gaze, gita, gazeintotheabyss, abyss]
+    category: basic
+    text: When you gaze into the abyss, name what you’re looking for, roll with Dark.
+    roll: dark
+    outcomes:
+      hit: On a 10 up, the abyss shows you lucid visions, and you take 1 Forward to addressing them.
+      partial: On a 7-9, the abyss shows you confusing and alarming visions, but you get your answer nonetheless.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: make-others-feel-beautiful
+    name: Make Others Feel Beautiful
+    aliases: [mofb, makeothersfeelbeautiful, beautiful]
+    category: growing-up
+    text: When you make others feel beautiful, roll with Hot.
+    roll: hot
+    outcomes:
+      hit: |-
+        On a 10 up, choose two from below:
+        • they take 1 Forward,
+        • they remove a Condition,
+        • they mark experience, or
+        • you take 1 Forward.
+      partial: On a 7-9, you can tempt them to do what you want, as if you'd just spent a String.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: call-people-on-their-shit
+    name: Call People on Their Shit
+    aliases: [cpots, callout]
+    category: growing-up
+    text: When you call people on their shit, roll with Cold.
+    roll: cold
+    outcomes:
+      hit: |-
+        On a 10 up, choose one from below:
+        • they lose a String against someone else, or
+        • they choke up, break down, or bail.
+      partial: |-
+        On a 7-9, choose one from below, but you come across poorly, and they give you a Condition in return:
+        • they lose a String against someone else, or
+        • they choke up, break down, or bail.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: intervene-in-an-act-of-violence
+    name: Intervene in an Act of Violence
+    aliases: [intervene, iiaaov]
+    category: growing-up
+    text: When you intervene in an act of violence against someone else, roll with Volatile.
+    roll: volatile
+    outcomes:
+      hit: On a 10 up, you get in the way and they need to deal with you first. Whoever you're protecting gets to react, and takes 1 Forward to whatever they decide to do.
+      partial: |-
+        On a 7-9, you're in the middle of it, and the assailant chooses from below:
+        • I back off,
+        • I take whatever harm you want to give me as I push past, or
+        • I redirect the violence to you.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: share-your-pain
+    name: Share Your Pain
+    aliases: [syp, share, pain]
+    category: growing-up
+    text: When you share your pain, roll with Dark.
+    roll: dark
+    outcomes:
+      hit: |-
+        On a 10 up, choose two:
+        • remove a Condition from yourself,
+        • remove a Condition from someone who listened,
+        • take 1 Forward toward helping yourself, or
+        • those who listened take 1 Forward to helping you.
+      partial: |-
+        On a 7-9, choose one:
+        • remove a Condition from yourself,
+        • remove a Condition from someone who listened,
+        • take 1 Forward toward helping yourself, or
+        • those who listened take 1 Forward to helping you.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: pulling-strings
+    name: Pulling Strings
+    aliases: [spend, spendstring]
+    category: strings-and-harm
+    text: |-
+      When you spend a String on someone, choose one:
+      • Tempt them to do what you want,
+      • Give them a Condition,
+      • Add 1 to your roll against them, or
+      • Add 1 to the harm you deal them.
+      Track your Strings with /strings.
+
+  - id: healing
+    name: Healing
+    aliases: [heal]
+    category: strings-and-harm
+    text: When you take time to tend to your wounds, once per session you may heal 1 Harm. If someone else is there with you, tending to your wounds delicately and intimately - and perhaps with erotic subtext - you may heal an additional 1 Harm.
+
+  - id: skirting-death
+    name: Skirting Death
+    aliases: [skirt, death, skirtingdeath]
+    category: strings-and-harm
+    text: |-
+      To avoid death, erase all harm and choose one:
+      • Become your Darkest Self.
+      • Lose all Strings you have on everybody.

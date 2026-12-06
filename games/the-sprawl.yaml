@@ -1,0 +1,423 @@
+# The Sprawl. Converted from v1 by scripts/convert-legacy.ts, then hand-reviewed (2026-12-06).
+# Field reference: schema/game.schema.ts. Check your edits with: npm run build:games
+id: the-sprawl
+name: The Sprawl
+icon: https://i.imgur.com/qwbb6vQ.jpg
+credits: The Sprawl by Hamish Cameron.
+stats:
+  - { id: cool, label: Cool, type: modifier }
+  - { id: edge, label: Edge, type: modifier }
+  - { id: meat, label: Meat, type: modifier }
+  - { id: mind, label: Mind, type: modifier }
+  - { id: style, label: Style, type: modifier }
+  - { id: synth, label: Synth, type: modifier }
+  - { id: cred, label: Cred, type: counter, default: 5, min: 0 }
+  - { id: exp, label: Experience, aliases: [xp], type: track, max: 10, full_note: Advance! }
+  - id: harm
+    label: Harm
+    type: clock
+    labels:
+      - It's 12:00.
+      - It's 15:00. You're mostly okay.
+      - It's 18:00. You're mostly okay.
+      - It's 21:00. You're mostly okay.
+      - It's 22:00. You need medical attention.
+      - It's 23:00. You need medical attention.
+      - It's 00:00. You need an ambulance. Right now. Roll Acquire Agricultural Property (/move aap).
+relations:
+  - {
+      id: links,
+      label: Links,
+      description: Your Links with other characters,
+      kind: number,
+      rollable: true,
+      overflow: { at: 4, to: 0, mark: exp },
+    }
+generators: cyberpunk
+categories:
+  - { id: basic, name: Basic Moves }
+  - { id: matrix, name: Matrix Moves }
+  - { id: other, name: Other Moves }
+moves:
+  - id: act-under-pressure
+    name: Act Under Pressure
+    aliases: [aup, act, underpressure, actunderpressure]
+    category: basic
+    text: When you race against the clock, act while in danger, or act to avoid danger, roll +Cool.
+    roll: cool
+    outcomes:
+      hit: On a 10+, you do it, no problem.
+      partial: 'On a 7–9, you stumble, hesitate, or flinch: the MC will offer you a worse outcome, hard bargain, or ugly choice.'
+      miss: On a 6-, something goes wrong...
+
+  - id: apply-first-aid
+    name: Apply First Aid
+    aliases: [apply, firstaid, applyfirstaid, afa]
+    category: basic
+    text: When you treat someone’s wounds using appropriate medical equipment, roll +Cool.
+    roll: cool
+    outcomes:
+      hit: On a 10+, if their Harm Clock is at 2100 or less, reduce their harm by two segments. If their Harm Clock is at more than 2100, reduce their harm by one segment.
+      partial: On a 7–9, reduce their harm by one segment. If their Harm Clock is still at more than 2100, they take -1 ongoing until they receive proper medical attention.
+      miss: On a 6-, something goes wrong...
+
+  - id: assess
+    name: Assess
+    category: basic
+    text: |-
+      When you closely study a person, place or situation, or when you quickly size up an opponent or a charged situation, roll +Edge.
+
+      • What potential complication do I need to be wary of?
+      • What do I notice despite an effort to conceal it?
+      • How is ______ vulnerable to me?
+      • How can I avoid trouble or hide here?
+      • What is my best way in/way out/way past?
+      • Where can I gain the most advantage?
+      • Who or what is my biggest threat in this situation?
+      • Who or what is in control here?
+    roll: edge
+    outcomes:
+      hit: |-
+        On a 10+, gain 3 hold. In the ensuing action, you may spend 1 hold at any time to ask the MC a question from the list below if your examination could have revealed the answer. The MC may ask you questions to clarify your intent. Take +1 forward when acting on the answers.
+
+        • What potential complication do I need to be wary of?
+        • What do I notice despite an effort to conceal it?
+        • How is ______ vulnerable to me?
+        • How can I avoid trouble or hide here?
+        • What is my best way in/way out/way past?
+        • Where can I gain the most advantage?
+        • Who or what is my biggest threat in this situation?
+        • Who or what is in control here?
+      partial: |-
+        On a 7–9, gain 1 hold. In the ensuing action, you may spend 1 hold at any time to ask the MC a question from the list below if your examination could have revealed the answer. The MC may ask you questions to clarify your intent. Take +1 forward when acting on the answers.
+
+        • What potential complication do I need to be wary of?
+        • What do I notice despite an effort to conceal it?
+        • How is ______ vulnerable to me?
+        • How can I avoid trouble or hide here?
+        • What is my best way in/way out/way past?
+        • Where can I gain the most advantage?
+        • Who or what is my biggest threat in this situation?
+        • Who or what is in control here?
+      miss: On a 6-, something goes wrong...
+
+  - id: play-hardball
+    name: Play Hardball
+    aliases: [play, hardball, playhardball]
+    category: basic
+    text: When you get in someone’s face threatening violence and you intend to carry through, roll +Edge.
+    roll: edge
+    outcomes:
+      hit: 'On a 10+, NPCs do what you want. PCs choose: do what you want, or suffer the established consequences.'
+      partial: |-
+        On a 7–9, __for NPCs__, the MC chooses 1:
+        • They attempt to remove you as a threat, but not before suffering the established consequences.
+        • They do it, but they want payback. Add them as a Threat.
+        • They do it, but tell someone all about it. Advance the appropriate Mission Clock.
+
+        __PCs choose__: do what you want, or suffer the established consequences. They gain +1 forward to act against you.
+      miss: On a 6-, something goes wrong...
+
+  - id: acquire-agricultural-property
+    name: Acquire Agricultural Property
+    aliases: [aap, acquire, acquireagriculturalproperty]
+    category: basic
+    text: When you hit 0000 on your Harm Clock, roll +Meat.
+    roll: meat
+    outcomes:
+      hit: On a 10+, you survive until the medics arrive.
+      partial: 'On a 7–9, you survive at a cost. Pick one: +owned, substandard treatment (-1 to a stat), cyberware damage (give one piece of cyberware a negative tag).'
+      miss: On a 6-, you bleed out on the street.
+
+  - id: mix-it-up
+    name: Mix It Up
+    aliases: [miu, mix, mixitup]
+    category: basic
+    text: When you use violence against an armed force to seize control of an objective, state that objective and roll +Meat.
+    roll: meat
+    outcomes:
+      hit: On a 10+, you achieve your objective.
+      partial: |-
+        On a 7–9, you achieve your objective, but choose 2:
+
+        • You make too much noise. Advance the relevant Mission Clock.
+        • You take harm as established by the fiction.
+        • An ally takes harm as established by the fiction.
+        • Something of value breaks.
+      miss: On a 6-, something goes wrong...
+
+  - id: research
+    name: Research
+    category: basic
+    text: |-
+      When you investigate a person, place, object, or service using a library, dossier or database (or combination of them), ask a question from the list below and roll +Mind.
+
+      • Where would I find ______?
+      • How secure is ______?
+      • Who or what is related to ______?
+      • Who owned or employed ______?
+      • Who or what is ______ most valuable to?
+      • What is the relationship between ______ and ______?
+    roll: mind
+    outcomes:
+      hit: |-
+        On a 10+, take [intel]; the MC will answer your question and answer a follow-up question from this list as well:
+
+        • Where would I find ______?
+        • How secure is ______?
+        • Who or what is related to ______?
+        • Who owned or employed ______?
+        • Who or what is ______ most valuable to?
+        • What is the relationship between ______ and ______?
+      partial: |-
+        On a 7–9, take [intel]; the MC will answer your question:
+
+        • Where would I find ______?
+        • How secure is ______?
+        • Who or what is related to ______?
+        • Who owned or employed ______?
+        • Who or what is ______ most valuable to?
+        • What is the relationship between ______ and ______?
+      miss: On a 6-, the MC will answer your question... and make a move.
+
+  - id: fast-talk
+    name: Fast Talk
+    aliases: [fast, talk, fasttalk]
+    category: basic
+    text: When you try to convince someone to do what you want with promises, lies, or bluster, roll +Style.
+    roll: style
+    outcomes:
+      hit: On a 10+, __NPCs__ do what you want. __PCs__ choose whether to do it or not. If they do, they mark experience. If they don’t, they must act under pressure to go against your stated wishes.
+      partial: |-
+        On a 7–9, __NPCs__ do it, but someone will find out: the MC will advance the appropriate Countdown Clock. For __PCs__ choose one:
+
+        • If they do what you want, they mark experience.
+        • If they don’t do it, they must act under pressure to go against your stated wishes.
+        Then it’s up to them.
+      miss: On a 6-, something goes wrong...
+
+  - id: hit-the-street
+    name: Hit the Street
+    aliases: [hit, hitstreet, street, hitthestreet]
+    category: basic
+    text: When you go to a Contact for help, roll +Style.
+    roll: style
+    outcomes:
+      hit: On a 10+, you get what you want, and you get a little something extra (choose either [intel] or [gear]).
+      partial: |-
+        On a 7–9, you get what you want, but choose 2 from the list below:
+
+        • Your request is going to cost you extra.
+        • Your request is going to take some time to put together.
+        • Your request is going to attract unwanted attention, complications or consequences.
+        • Your contact needs you to help them out with something. If you turn them down take -1 ongoing to this move till you make it right.
+      miss: On a 6-, something goes wrong...
+
+  - id: help-or-interfere
+    name: Help or Interfere
+    aliases: [hoi, helporinterfere, helpinterfere]
+    category: basic
+    text: When you help or hinder another character, roll +Links with them.
+    roll: plain
+    outcomes:
+      hit: On a 10+, they take +1 or -2 forward, your choice.
+      partial: On a 7–9, they take +1 or -2 forward, your choice. But, you are implicated in the results of the other character’s move and may expose yourself to danger, retribution, or cost.
+      miss: On a 6-, something goes wrong...
+
+  - id: go-under-the-knife
+    name: Go Under the Knife
+    aliases: [knife, underknife, gounder, gounderknife, goundertheknife]
+    category: basic
+    text: When you have new cyberware installed by a street doctor, roll +Cred spent (max +2).
+    roll: plain
+    outcomes:
+      hit: On a 10+, the operation was a complete success.
+      partial: |-
+        On a 7–9, the cyberware doesn’t work as well as advertised, choose one: *+unreliable*, *+substandard*, *+hardware decay*, *+damaging*.
+
+        *+damaging*: sometimes it hurts like hell and eventually it will do permanent nerve damage.
+        *+hardware decay*: it works now, but it’s just a matter of time...
+        *+substandard*: it works, but not as well as it should.
+        *+unreliable*: sometimes it doesn’t work.
+      miss: On a 6-, there have been... complications.
+
+  - id: get-the-job
+    name: Get the Job
+    aliases: [getjob, get, job, getthejob]
+    category: basic
+    text: When you negotiate the terms of a job, roll +Edge.
+    roll: edge
+    outcomes:
+      hit: |-
+        On a 10+, choose 3 from the list below:
+
+        • The employer provides useful information [intel].
+        • The employer provides useful assets [gear].
+        • The job pays well.
+        • The meeting doesn’t attract attention.
+        • The employer is identifiable.
+      partial: |-
+        On a 7–9, choose 1 from the list below:
+
+        • The employer provides useful information [intel].
+        • The employer provides useful assets [gear].
+        • The job pays well.
+        • The meeting doesn’t attract attention.
+        • The employer is identifiable.
+      miss: On a 6-, something goes wrong...
+
+  - id: getting-paid
+    name: Getting Paid
+    aliases: [gettingpaid, getpaid, paid]
+    category: basic
+    text: When you go to a meet to get paid by your employer, roll and add the number of unfilled segments on the Legwork Clock.
+    roll: plain
+    outcomes:
+      hit: |-
+        On a 10+, choose 3 from the list below:
+
+        • It’s not a set-up or an ambush.
+        • You are paid in full.
+        • The meeting doesn’t attract the attention of outside parties.
+        • The employer is identifiable.
+        • You learned something from the mission; everyone marks experience.
+      partial: |-
+        On a 7–9, choose 1 from the list below:
+
+        • It’s not a set-up or an ambush.
+        • You are paid in full.
+        • The meeting doesn’t attract the attention of outside parties.
+        • The employer is identifiable.
+        • You learned something from the mission; everyone marks experience.
+      miss: On a 6-, something goes wrong...
+
+  - id: suffer-harm
+    name: Suffer Harm
+    aliases: [harm, suffer, sufferharm]
+    category: basic
+    text: When you suffer harm (even 0-harm or s-harm) lower the harm suffered by the level of your armor (if any), fill in a number of segments on your Harm Clock equal to the remaining harm, and roll +harm suffered.
+    roll: plain
+    outcomes:
+      hit: |-
+        On a 10+, choose 1:
+
+        • You’re out of action: unconscious, trapped, incoherent or panicked.
+        • Take the full harm of the attack, before it was reduced by armor; if you already took the full harm of the attack, take +1-harm.
+        • Lose the use of a piece of cyberware until you can get it repaired.
+        • Lose a body part (arm, leg, eye).
+      partial: |-
+        On a 7–9, the MC will choose 1:
+
+        • You lose your footing.
+        • You lose your grip on whatever you’re holding.
+        • You lose track of someone or something you’re attending to.
+        • Someone gets the drop on you.
+      miss: On a 6-, advance your harm clock as established and consider yourself lucky...
+
+  - id: login
+    name: Login
+    category: matrix
+    text: When you attempt to gain access to a system, roll +Synth.
+    roll: synth
+    outcomes:
+      hit: On a 10+, you’re in clean.
+      partial: |-
+        On a 7–9, you’re in, but choose one:
+
+        • Passive trace (+1 trace).
+        • ICE is activated.
+        • An alert is triggered (advance the active Mission Clock).
+        • Your access is restricted – take -1 ongoing to matrix moves in this system while your access is restricted.
+      miss: |-
+        On a 6-, you’re in, but the MC chooses two:
+
+        • Passive trace (+1 trace).
+        • ICE is activated.
+        • An alert is triggered (advance the active Mission Clock).
+        • Your access is restricted – take -1 ongoing to matrix moves in this system while your access is restricted.
+
+  - id: compromise-security
+    name: Compromise Security
+    aliases: [comp, compsec, compromise, security, compromisesecurity]
+    category: matrix
+    text: When you attempt to compromise a sub-system’s security, roll +Mind.
+    roll: mind
+    outcomes:
+      hit: On a 10+, gain 3 hold over the sub-system you have compromised. You may spend 1 hold to activate a security measure on that sub-system.
+      partial: On a 7–9, gain 1 hold over the sub-system you have compromised. You may spend 1 hold to activate a security measure on that sub-system.
+      miss: On a 6-, you trigger an alert, which may have additional consequences.
+
+  - id: manipulate-systems
+    name: Manipulate Systems
+    aliases: [manip, manipulate, systems, manipulatesystems]
+    category: matrix
+    text: When you attempt to manipulate a digitally-controlled aspect of a facility, roll +Synth.
+    roll: synth
+    outcomes:
+      hit: On a 10+, gain 3 hold over the sub-system you are manipulating. You may spend 1 hold to activate routines on that sub-system.
+      partial: On a 7–9, gain 1 hold over the sub-system you are manipulating. You may spend 1 hold to activate routines on that sub-system.
+      miss: On a 6-, something goes wrong...
+
+  - id: melt-ice
+    name: Melt Ice
+    aliases: [melt, ice, meltice]
+    category: matrix
+    text: When you attempt to evade, destroy or disable an activated ICE construct, roll +Edge.
+    roll: edge
+    outcomes:
+      hit: On a 10+, you evade, destroy, or temporarily disable the system, your choice.
+      partial: On a 7–9, you evade, destroy, or temporarily disable the system, your choice. But the system successfully executes a routine before you can disable it.
+      miss: On a 6-, something goes wrong...
+
+  - id: jack-out
+    name: Jack Out
+    aliases: [jack, jackout]
+    category: matrix
+    text: When you, your programs, or your deck are about to be damaged by ICE, you can try to jack out. Roll +Cool.
+    roll: cool
+    outcomes:
+      hit: On a 10+, you disconnect yourself from the system before any serious harm occurs.
+      partial: |-
+        On a 7–9, you jack out, but choose one:
+
+        • You lose some data.
+        • You take some of the established consequences.
+        • The owners of the target system trace you to your current location.
+      miss: On a 6-, you take the established consequences... and you’re still connected.
+
+  - id: declare-a-contact
+    name: Declare a Contact
+    aliases: [declare, contact, declareacontact]
+    category: other
+    text: When you need to call in a favour from a new contact, name and describe the Contact, then say why the Contact owes you a favour or why you owe them a favour. The MC will ask you some questions about the Contact and your relationship. Add the Contact to your list.
+
+  - id: produce-equipment
+    name: Produce Equipment
+    aliases: [produce, equipment, produceequipment]
+    category: other
+    text: When you produce the equipment you need at the right time, describe how and why your professionalism and forethought told you to bring this equipment on the mission and spend [gear]. You must spend [gear] to produce equipment.
+
+  - id: reveal-knowledge
+    name: Reveal Knowledge
+    aliases: [reveal, knowledge, revealknowledge]
+    category: other
+    text: When you reveal your knowledge of the opposition’s preparations, dispositions or environment, describe how you discovered that information and spend [intel]. You must spend [intel] to reveal knowledge. Take +1 forward to exploit the opportunity offered by that information.
+
+  - id: conduct-an-operation
+    name: Conduct an Operation
+    aliases: [conduct, operation, conductanoperation]
+    category: other
+    text: When you lead a planned and coordinated operation, describe your plan and who is carrying it out, then roll +Edge.
+    roll: edge
+    outcomes:
+      hit: On a 10+, everything goes according to plan; you and your team are in perfect position to carry out the final element of the plan. The MC will describe the scene and present you with the opportunity to act.
+      partial: |-
+        On a 7–9, you get your opportunity to act, but it won’t go as smoothly as you would like, choose 1:
+
+        • A preliminary task was not completed on time or accurately; choose a task and the MC will describe how it causes a problem.
+        • There’s an unexpected complication; choose a consideration and the MC will describe how it causes a problem.
+      miss: |-
+        On a 6-, the MC will describe the scene and make a move that puts you on the back foot; both of the following apply:
+
+        • A preliminary task was not completed on time or accurately; choose a task and the MC will describe how it causes a problem.
+        • There’s an unexpected complication; choose a consideration and the MC will describe how it causes a problem.

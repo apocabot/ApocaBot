@@ -1,7 +1,7 @@
-import type { Game, Move, Stat } from '../../schema/game.schema.js';
-import { games } from '../generated/games.js';
+import type { Game, Generator, GeneratorSet, Move, Relation, Stat } from '../../schema/game.schema.js';
+import { games, generatorSets } from '../generated/games.js';
 
-export type { Game, Move, Stat };
+export type { Game, Generator, GeneratorSet, Move, Relation, Stat };
 
 const byId = new Map(games.map((g) => [g.id, g]));
 
@@ -46,10 +46,37 @@ export function searchMoves(game: Game, query: string, limit = 25): Move[] {
     .map((x) => x.m);
 }
 
-/** Finds a stat by id or label, ignoring case and spaces ("lvl", "Level", "level"). */
+/** Finds a character stat by id, label or alias, ignoring case and spaces ("lvl", "Level"). */
 export function findStat(game: Game, token: string): Stat | undefined {
+  return matchStat(game.stats, token);
+}
+
+/** Finds a campaign-wide stat (e.g. Masks Team) the same way. */
+export function findCampaignStat(game: Game, token: string): Stat | undefined {
+  return matchStat(game.campaign_stats, token);
+}
+
+export function matchStat(stats: readonly Stat[], token: string): Stat | undefined {
   const t = normalize(token);
-  return game.stats.find((s) => s.id === t || normalize(s.label) === t);
+  return (
+    stats.find((s) => s.id === t || normalize(s.label) === t) ??
+    stats.find((s) => s.aliases.some((a) => normalize(a) === t))
+  );
+}
+
+export function findRelation(game: Game, id: string): Relation | undefined {
+  return game.relations.find((r) => r.id === id);
+}
+
+/** Every relation id across all games, first definition wins (the build checks they agree). */
+export function allRelations(): Relation[] {
+  const seen = new Map<string, Relation>();
+  for (const g of games) for (const r of g.relations) if (!seen.has(r.id)) seen.set(r.id, r);
+  return [...seen.values()];
+}
+
+export function generatorsFor(game: Game): GeneratorSet | undefined {
+  return game.generators ? generatorSets.find((s) => s.id === game.generators) : undefined;
 }
 
 /** The stats a "choose" move lets the player pick from. */

@@ -130,3 +130,26 @@ export async function dwTableWithCharacter(user = 'u1', name = 'Bambino') {
   await run(who, 'character', 'new', { name });
   return who;
 }
+
+/** Run a specific Command object (e.g. one built with a fixed Rng) instead of the registered one. */
+export async function runCommand(
+  command: import('../src/commands/types.js').Command,
+  who: Who,
+  sub?: string,
+  opts: Record<string, Value> = {},
+): Promise<any> {
+  const interaction = {
+    ...base(who),
+    type: InteractionType.ApplicationCommand,
+    data: data(command.definition.name, sub, opts),
+  };
+  return command.execute({ interaction: interaction as any, env: appEnv() });
+}
+
+/** A fresh table for any game with a character for `user`. */
+export async function tableWithCharacter(game: string, user = 'u1', name = 'Hero') {
+  const who = { channel: newChannel(), user };
+  await run(who, 'game', 'set', { game });
+  await run(who, 'character', 'new', { name });
+  return who;
+}

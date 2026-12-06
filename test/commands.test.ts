@@ -142,7 +142,7 @@ describe('updateCharacter', () => {
           return {
             bind: (...args: unknown[]) => ({
               first: async () => {
-                await target.prepare('UPDATE characters SET version = version + 1 WHERE id = ?').bind(args[2]).run();
+                await target.prepare('UPDATE characters SET version = version + 1 WHERE id = ?').bind(args[3]).run();
                 return stmt.bind(...args).first();
               },
             }),

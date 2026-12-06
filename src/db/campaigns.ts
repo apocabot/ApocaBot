@@ -1,3 +1,6 @@
+import { ConcurrentUpdateError } from './characters.js';
+import type { StatValues } from '../engine/sheet.js';
+
 export interface Campaign {
   id: number;
   guild_id: string | null;
@@ -83,4 +86,42 @@ export async function channelsOf(db: D1Database, campaignId: number): Promise<st
     .bind(campaignId)
     .all<{ channel_id: string }>();
   return results.map((r) => r.channel_id);
+}
+
+/** Campaign-wide state: shared stats (Masks Team) and table options (e.g. mark XP on a miss). */
+export interface CampaignState {
+  stats: StatValues;
+  options: Record<string, boolean>;
+}
+
+export async function getCampaignState(
+  db: D1Database,
+  campaignId: number,
+): Promise<CampaignState & { version: number }> {
+  const row = await db
+    .prepare('SELECT state, version FROM campaigns WHERE id = ?')
+    .bind(campaignId)
+    .first<{ state: string; version: number }>();
+  const parsed = JSON.parse(row?.state ?? '{}') as Partial<CampaignState>;
+  return { stats: parsed.stats ?? {}, options: parsed.options ?? {}, version: row?.version ?? 0 };
+}
+
+/** Read-modify-write campaign state with optimistic concurrency (like updateCharacter). */
+export async function updateCampaignState<T>(
+  db: D1Database,
+  campaignId: number,
+  change: (s: CampaignState) => { state: CampaignState; result: T },
+): Promise<{ before: CampaignState; after: CampaignState; result: T }> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { version, ...before } = await getCampaignState(db, campaignId);
+    const { state, result } = change(before);
+    const { meta } = await db
+      .prepare(
+        'UPDATE campaigns SET state = ?, version = version + 1, updated_at = unixepoch() WHERE id = ? AND version = ?',
+      )
+      .bind(JSON.stringify(state), campaignId, version)
+      .run();
+    if (meta.changes) return { before, after: state, result };
+  }
+  throw new ConcurrentUpdateError();
 }

@@ -49,7 +49,7 @@ export function speaker(interaction: APIInteraction, character: Character | null
 /** An example /stat set input for this game, e.g. "str+1 dex+0 con-1 hp 10 dam d8". */
 export function statExample(game: Game): string {
   const mods = game.stats.filter((s) => s.type === 'modifier').slice(0, 3);
-  const others = game.stats.filter((s) => s.type !== 'modifier').slice(0, 2);
+  const others = game.stats.filter((s) => s.type === 'counter' || s.type === 'die' || s.type === 'track').slice(0, 2);
   return [
     ...mods.map((s, i) => `${s.id}${['+1', '+0', '-1'][i]}`),
     ...others.map((s) => (s.type === 'die' ? `${s.id} ${s.choices[0]}` : `${s.id} ${Math.max(s.default, 1)}`)),

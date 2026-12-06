@@ -224,7 +224,7 @@ describe('buttons', () => {
     const who = await dwTableWithCharacter('u1', 'First');
     await run(who, 'stat', 'set', { values: 'str+2' });
     const res = await run(who, 'move', undefined, { name: 'hack-and-slash', bonus: '+1' });
-    expect(buttonId(res)).toBe('move:roll:hack-and-slash||+1');
+    expect(buttonId(res)).toBe('move:roll:hack-and-slash||+1|');
 
     const other = { ...who, user: 'u2' };
     await run(other, 'character', 'new', { name: 'Second' });

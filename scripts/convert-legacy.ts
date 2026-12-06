@@ -50,7 +50,7 @@ moduleWithLoad._load = function (request, ...rest) {
 };
 type LegacyMove = {
   key: string | string[];
-  name?: string;
+  name?: unknown;
   text?: string;
   stat?: string;
   success?: string;
@@ -132,7 +132,10 @@ const moves = Object.entries(legacy).flatMap(([prop, m]) => {
 
   const move: Record<string, unknown> = {
     id,
-    name: (m.name?.trim() && titleCase(m.name.trim())) || headingName(m.text) || titleCase(id.replace(/-/g, ' ')),
+    name:
+      (typeof m.name === 'string' && m.name.trim() && titleCase(m.name.trim())) ||
+      headingName(m.text) ||
+      titleCase(id.replace(/-/g, ' ')),
     ...(keys.some((k) => k !== id) ? { aliases: keys.filter((k) => k !== id) } : {}),
     category,
     text: clean(m.text),

@@ -30,6 +30,7 @@ npm run register:global  # register global commands for whichever app .dev.vars 
 npm run deploy           # deploy the dev Worker (apocabot-dev)
 npm run build:games      # validate games/*.yaml and write src/generated/games.ts (pre-hooks run this for you)
 npm run convert -- <game-id> [--force]   # draft games/<id>.yaml from legacy/moves/<id>.js, with a review list
+npm run build:games -- --only=masks      # validate/build only some games (or ONLY_GAMES=...)
 npm run db:migrate:local # apply migrations/ to the local D1 used by npm run dev
 npm run db:migrate:dev   # apply migrations/ to the remote dev D1 (do this before deploying a new migration)
 npx wrangler deploy --env production   # production: only when a person explicitly asks
@@ -53,6 +54,18 @@ npx wrangler deploy --env production   # production: only when a person explicit
   `requireMyCharacter`. They throw `UserError`, which the router turns into a private reply.
   Throw `UserError` for anything the player should read, and plain `Error` for bugs.
 - `src/env.ts`: `AppEnv`, the `Env` with `DB` guaranteed. Commands take `AppEnv`.
+- Game mechanics, mostly configured in YAML:
+  - `src/engine/relations.ts`: Hx, Strings, Debts... Each relation id becomes a command from
+    `src/commands/relations.ts`.
+  - `src/commands/mark.ts`: `/mark` and `/clear`, for checks and tracks.
+  - `src/engine/generate.ts` with `games/generators/*.yaml`.
+  - `src/engine/spikes.ts`: The Veil, the only coded feature.
+  - Character feature data lives in `characters.feature_state` (`FeatureState` in
+    `src/engine/state.ts`); shared stats and options live in `campaigns.state` (`CampaignState`).
+  - Before adding code for a new game's mechanic, check whether a stat type, relation or
+    generator already covers it.
+- Sheet functions take a `Scope` (`name` plus `stats`): pass the game for character stats, or
+  `campaignScope(game)` for shared stats.
 - Buttons and modals: `src/discord/components.ts` builds them. The `custom_id` is
   `<command>:<action>:<payload>` (100 characters max), and the router calls that command's `button`
   or `modal` handler. Put everything the handler needs in the payload; don't keep server-side

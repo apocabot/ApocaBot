@@ -1,0 +1,414 @@
+# Burned Over. Converted from v1 by scripts/convert-legacy.ts, then hand-reviewed (2026-12-06).
+# Field reference: schema/game.schema.ts. Check your edits with: npm run build:games
+id: burned-over
+name: Burned Over
+icon: https://i.imgur.com/t4RSNmg.png
+stats:
+  - { id: aggro, label: AGGRO, type: modifier }
+  - { id: cool, label: COOL, type: modifier }
+  - { id: hard, label: HARD, type: modifier }
+  - { id: sharp, label: SHARP, type: modifier }
+  - { id: weird, label: WEIRD, type: modifier }
+  - { id: exp, label: EXP, type: track, max: 9, full_note: Improve! }
+  - id: harm
+    label: Harm
+    type: clock
+    labels:
+      - It's 0 o'clock
+      - It's 3 o'clock. That'll heal.
+      - It's 6 o'clock. Hurt but stable.
+      - It's 9 o'clock. Serious but stable.
+      - It's 10 o'clock. You need medical attention.
+      - It's 11 o'clock. Life-threatening and getting worse.
+      - It's 12 o'clock. Life has become untenable.
+relations:
+  - id: hx
+    label: Hx
+    description: Your Hx with other characters
+    kind: number
+    rollable: true
+    overflow: { at: 4, to: 1, mark: exp }
+categories:
+  - { id: basic, name: Basic Moves }
+  - { id: standard, name: Standard Moves }
+moves:
+  - id: suffer-harm
+    name: Suffer Harm
+    aliases: [suffer, sufferharm]
+    category: basic
+    text: When you suffer harm, roll *minus* the harm you've suffered (add it as a negative bonus, like -2).
+    roll: plain
+    outcomes:
+      hit: |-
+        On a 10+, the MC chooses 1:
+        - The harm you take stands as is, with no additional effect.
+        - You take -1 harm, but the MC chooses 1 from the list below:
+          - You lose your footing.
+          - You lose your grip on whatever you're holding.
+          - You lose track of someone or something you're attending to.
+          - You miss noticing something important.
+      partial: |-
+        On a 7–9, the MC chooses 1:
+        - You lose your footing.
+        - You lose your grip on whatever you're holding.
+        - You lose track of someone or something you're attending to.
+        - You miss noticing something important.
+      miss: |-
+        On a 6-, the MC chooses 1:
+        - You're out of action: unconscious, trapped, incoherent, or panicked.
+        - It's worse than it seemed. Take an additional 1-harm.
+        - Choose 2 from the list below:
+          - You lose your footing.
+          - You lose your grip on whatever you're holding.
+          - You lose track of someone or something you're attending to.
+          - You miss noticing something important.
+
+  - id: confront-someone
+    name: Confront Someone
+    aliases: [confront, confrontsomeone]
+    category: basic
+    text: When you confront, intimidate, threaten, or bluff someone, roll+aggro.
+    roll: aggro
+    outcomes:
+      hit: |-
+        On a 10+, they have to choose:
+        - Back down and give you your way.
+        - Defy you and fight back.
+        - Submit to your mercy and ask you to reconsider.
+      partial: |-
+        On a 7–9, you've left them some wiggle room, and they can try to:
+        - Escape.
+        - Bargain with you.
+        - Pass off responsibility.
+        - Divert you instead.
+        You choose whether and how to follow through.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: act-under-fire
+    name: Act Under Fire
+    aliases: [act, actunderfire, underfire, fire]
+    category: basic
+    text: When you act under fire, or dig in to endure fire, roll+cool.
+    roll: cool
+    outcomes:
+      hit: On a 10+, you do it.
+      partial: On a 7–9, you flinch, hesitate, or stall, and the MC can offer you a worse outcome, a hard bargain, or an unfortunate choice.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: charm-or-deceive-someone
+    name: Charm or Deceive Someone
+    aliases: [charm, deceive, charmordeceive, cod, charmordeceivesomeone]
+    category: basic
+    text: When you charm or deceive someone, roll+cool.
+    roll: cool
+    outcomes:
+      hit: |-
+        On a 10+, they have to choose:
+        - Set skepticism aside and go along with you.
+        - Call you a fool or a liar to your face.
+      partial: On a 7–9, if they don't want to go along with you or call you out, they can choose to ask you for evidence, time, a compromise, or some concrete assurance; they must go along with you if you provide it.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: do-battle
+    name: Do Battle
+    aliases: [battle, dobattle]
+    category: basic
+    text: When you do battle with someone, exchange harm, but first roll+hard.
+    roll: hard
+    outcomes:
+      hit: |-
+        On a 10+, you hold 4 against your enemy. If a PC, your enemy rolls simultaneously to do battle with you. If an NPC, your enemy holds 2 against you.
+        To conduct the battle, spend your hold on the following. Commit to your spends without knowing your enemy's.
+        - **Fight for blood**: Spend 1 to inflict +1 harm.
+        - **Fight defensively**: Spend 1 to suffer -1 harm.
+        - **Fight opportunistically**: Spend 1 to inflict harm on an additional enemy.
+        - **Guard someone**: Spend 1 to protect an ally from 1-harm.
+        - **Seize initiative**: Whoever spends more to seize initiative, does.
+
+        If you seize initiative, you get any or all of these, as applicable:
+        - **Take +1 hold against your enemy into the next round**, if the battle continues.
+        - Ask 1 **Read a Situation** question for free, with no roll.
+        - **Take a quick action** of any kind, for free, while your enemy is off balance.
+      partial: |-
+        On a 7–9, you hold 3 against your enemy. If a PC, your enemy rolls simultaneously to do battle with you. If an NPC, your enemy holds 2 against you.
+        To conduct the battle, spend your hold on the following. Commit to your spends without knowing your enemy's.
+        - **Fight for blood**: Spend 1 to inflict +1 harm.
+        - **Fight defensively**: Spend 1 to suffer -1 harm.
+        - **Fight opportunistically**: Spend 1 to inflict harm on an additional enemy.
+        - **Guard someone**: Spend 1 to protect an ally from 1-harm.
+        - **Seize initiative**: Whoever spends more to seize initiative, does.
+
+        If you seize initiative, you get any or all of these, as applicable:
+        - **Take +1 hold against your enemy into the next round**, if the battle continues.
+        - Ask 1 **Read a Situation** question for free, with no roll.
+        - **Take a quick action** of any kind, for free, while your enemy is off balance.
+      miss: |-
+        On a 6-, you hold 1 against your enemy. If a PC, your enemy rolls simultaneously to do battle with you. If an NPC, your enemy holds 3 against you.
+        To conduct the battle, spend your hold on the following. Commit to your spends without knowing your enemy's.
+        - **Fight for blood**: Spend 1 to inflict +1 harm.
+        - **Fight defensively**: Spend 1 to suffer -1 harm.
+        - **Fight opportunistically**: Spend 1 to inflict harm on an additional enemy.
+        - **Guard someone**: Spend 1 to protect an ally from 1-harm.
+        - **Seize initiative**: Whoever spends more to seize initiative, does.
+
+        If you seize initiative, you get any or all of these, as applicable:
+        - **Take +1 hold against your enemy into the next round**, if the battle continues.
+        - Ask 1 **Read a Situation** question for free, with no roll.
+        - **Take a quick action** of any kind, for free, while your enemy is off balance.
+
+  - id: read-someone
+    name: Read Someone
+    aliases: [read, readsomeone, readperson]
+    category: basic
+    text: |-
+      When you read someone in a charged interaction, roll+sharp. You can ask:
+      - Are you telling the truth?
+      - What are you feeling?
+      - What are you thinking of doing?
+      - What do you hope I'll do?
+      - How could I get you to do ______?
+    roll: sharp
+    outcomes:
+      hit: |-
+        On a 10+, hold 3 against them. During your interaction, spend your hold 1 for 1 to ask the MC or their player questions. They have to answer frankly, from their character's point of view.
+        - Are you telling the truth?
+        - What are you feeling?
+        - What are you thinking of doing?
+        - What do you hope I'll do?
+        - How could I get you to do ______?
+      partial: |-
+        On a 7–9, hold 2 against them. During your interaction, spend your hold 1 for 1 to ask the MC or their player questions. They have to answer frankly, from their character's point of view.
+        - Are you telling the truth?
+        - What are you feeling?
+        - What are you thinking of doing?
+        - What do you hope I'll do?
+        - How could I get you to do ______?
+      miss: |-
+        On a 6-, the MC might have you ask 1 question anyway, but be prepared for the worst.
+        - Are you telling the truth?
+        - What are you feeling?
+        - What are you thinking of doing?
+        - What do you hope I'll do?
+        - How could I get you to do ______?
+
+  - id: read-a-situation
+    name: Read a Situation
+    aliases: [readsitch, readasitch, readasituation]
+    category: basic
+    text: |-
+      When you read a charged situation, roll+sharp. You can ask:
+      - Who's in control here?
+      - What's my best way in / out / around / through?
+      - Who or what poses the biggest threat to me?
+      - Who or what represents the best opportunity for me to do ______?
+      - What should I be on the lookout for?
+    roll: sharp
+    outcomes:
+      hit: |-
+        On a 10+, ask the MC 3 questions right now. They have to answer frankly, and when you're acting on their answers, take +1 to any rolls you make.
+        - Who's in control here?
+        - What's my best way in / out / around / through?
+        - Who or what poses the biggest threat to me?
+        - Who or what represents the best opportunity for me to do ______?
+        - What should I be on the lookout for?
+      partial: |-
+        On a 7–9, ask the MC 1 question right now. They have to answer frankly, and when you're acting on their answers, take +1 to any rolls you make.
+        - Who's in control here?
+        - What's my best way in / out / around / through?
+        - Who or what poses the biggest threat to me?
+        - Who or what represents the best opportunity for me to do ______?
+        - What should I be on the lookout for?
+      miss: |-
+        On a 6-, the MC might have you ask 1 question anyway, but be prepared for the worst.
+        - Who's in control here?
+        - What's my best way in / out / around / through?
+        - Who or what poses the biggest threat to me?
+        - Who or what represents the best opportunity for me to do ______?
+        - What should I be on the lookout for?
+
+  - id: open-your-brain
+    name: Open Your Brain
+    aliases: [open, openbrain, openyourbrain, brain]
+    category: basic
+    text: When you open your brain to the world's psychic maelstrom, roll+weird.
+    roll: weird
+    outcomes:
+      hit: 'On a 10+, the MC will tell you something new and interesting about the current situation. They must give you at least one good, concrete detail. They may ask you a question or 2: answer them frankly. If you already know everything there is to know about the situation, the MC must tell you so.'
+      partial: 'On a 7–9, the MC will tell you something new and interesting about the current situation. They can stick to impressions and suggestions. They may ask you a question or 2: answer them frankly. If you already know everything there is to know about the situation, the MC must tell you so.'
+      miss: On a 6-, be prepared for the worst...
+
+  - id: help-pc
+    name: Help Someone (PC)
+    aliases: [helppc]
+    category: basic
+    text: To help another player's character, ask their player what you can do to help, and roll+Hx (your Hx with them).
+    roll: plain
+    outcomes:
+      hit: |-
+        On a 10+, they get +1 Hx with you on their sheet, and the MC chooses the most suitable:
+        - They weren't able to make the attempt, but now they are.
+        - They get +1 to their roll, +1 hold, +1 choice, +1 harm, suffer -1 harm, or another suitable bonus.
+        - You both roll for it, and the better roll stands.
+      partial: |-
+        On a 7–9, the MC chooses the most suitable:
+        - They weren't able to make the attempt, but now they are.
+        - They get +1 to their roll, +1 hold, +1 choice, +1 harm, suffer -1 harm, or another suitable bonus.
+        - You both roll for it, and the better roll stands.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: help-npc
+    name: Help Someone (NPC)
+    aliases: [helpnpc]
+    category: basic
+    text: To help an NPC, ask the MC what you can do to help, and roll+sharp.
+    roll: sharp
+    outcomes:
+      hit: |-
+        On a 10+, the MC chooses the most suitable:
+        - They weren't able to make the attempt, but now they are.
+        - They get +1 to their roll, +1 hold, +1 choice, +1 harm, suffer -1 harm, or another suitable bonus.
+        - You both roll for it, and the better roll stands.
+      partial: |-
+        On a 7–9, the MC chooses the most suitable:
+        - They weren't able to make the attempt, but now they are.
+        - They get +1 to their roll, +1 hold, +1 choice, +1 harm, suffer -1 harm, or another suitable bonus.
+        - You both roll for it, and the better roll stands.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: interrupt-pc
+    name: Interrupt Someone (PC)
+    aliases: [intpc, interpc, interruptpc]
+    category: basic
+    text: To interrupt another player's character, roll+Hx (your Hx with them). *(You can't interrupt someone who's interrupting you.)*
+    roll: plain
+    outcomes:
+      hit: |-
+        On a 10+, you take +1 forward against them, and the MC chooses the most suitable:
+        - You're there first.
+        - You're in their way.
+        - You're ready for it.
+        ...And they have to deal with you instead of doing what they intended.
+      partial: |-
+        On a 7–9, the MC chooses the most suitable:
+        - You're there first.
+        - You're in their way.
+        - You're ready for it.
+        ...And they have to deal with you instead of doing what they intended.
+      miss: |-
+        On a 6-, you still interrupt them, but the MC chooses the most suitable:
+        - They see what's happening and can change course smoothly.
+        - They take +1 forward against you.
+
+  - id: interrupt-npc
+    name: Interrupt Someone (NPC)
+    aliases: [intnpc, internpc, interruptnpc]
+    category: basic
+    text: To interrupt an NPC, roll+cool. *(You can't interrupt someone who's interrupting you.)*
+    roll: cool
+    outcomes:
+      hit: |-
+        On a 10+, you take +1 forward against them, and the MC chooses the most suitable:
+        - You're there first.
+        - You're in their way.
+        - You're ready for it.
+        ...And they have to deal with you instead of doing what they intended.
+      partial: |-
+        On a 7–9, the MC chooses the most suitable:
+        - You're there first.
+        - You're in their way.
+        - You're ready for it.
+        ...And they have to deal with you instead of doing what they intended.
+      miss: |-
+        On a 6-, you still interrupt them, but the MC chooses the most suitable:
+        - They see what's happening and can change course smoothly.
+        - They take +1 forward against you.
+
+  - id: augury
+    name: Augury
+    aliases: [aug]
+    category: standard
+    text: When you use your psychic antenna for augury, roll+weird.
+    roll: weird
+    outcomes:
+      hit: |-
+        On a 10+, choose 1:
+        - You can reach through the world’s psychic maelstrom to something or someone connected to it.
+        - You can isolate and protect a person or thing from the world’s psychic maelstrom.
+        - You can extract and contain a fragment of the world’s psychic maelstrom itself.
+        - You can open a window or door into the world’s psychic maelstrom.
+
+        By default, the effect lasts only as long as you maintain it, reaches only shallowly into the world’s psychic maelstrom as it is local to you, and bleeds instability. On a 10+, choose 2 of the following:
+        - It persists for a while without your actively maintaining it.
+        - It reaches deep into the world’s psychic maelstrom.
+        - It reaches broadly, maybe universally, throughout the world’s psychic maelstrom.
+        - It’s stable and contained, no bleeding.
+      partial: |-
+        On a 7–9, choose 1:
+        - You can reach through the world’s psychic maelstrom to something or someone connected to it.
+        - You can isolate and protect a person or thing from the world’s psychic maelstrom.
+        - You can extract and contain a fragment of the world’s psychic maelstrom itself.
+        - You can open a window or door into the world’s psychic maelstrom.
+
+        By default, the effect lasts only as long as you maintain it, reaches only shallowly into the world’s psychic maelstrom as it is local to you, and bleeds instability. On a 7–9, choose 1 of the following:
+        - It persists for a while without your actively maintaining it.
+        - It reaches deep into the world’s psychic maelstrom.
+        - It reaches broadly, maybe universally, throughout the world’s psychic maelstrom.
+        - It’s stable and contained, no bleeding.
+      miss: On a 6-, whatever bad happens, your psychic antenna takes the brunt of it.
+
+  - id: devotion
+    name: Devotion
+    aliases: [dev]
+    category: standard
+    text: At the beginning of the session, if your followers are secure and stable, roll+cool. If you have more than 1 group of followers, roll separately for each of them.
+    roll: cool
+    outcomes:
+      hit: On a 10+, during the session, your followers offer you all of their devotions.
+      partial: On a 7–9, they offer you all of their devotions, but choose 1 demand.
+      miss: On a 6-, or if your followers are in crisis, choose all of their demands.
+
+  - id: insight
+    name: Insight
+    aliases: [ins, sight]
+    category: standard
+    text: When you go to your advisors for insight, ask them what they think your best course is, and the MC will tell you. If you pursue that course, take +1 to any rolls you make in the pursuit. If you pursue that course but don’t accomplish your ends, you mark 1 toward Improvement.
+
+  - id: leadership
+    name: Leadership
+    aliases: [lead]
+    category: standard
+    text: When you have to order your gang to advance, regroup, hold position, or put their backs into it, roll+hard.
+    roll: hard
+    outcomes:
+      hit: On a 10+, they snap to, and you take +1 forward into whatever you’re having them do.
+      partial: On a 7–9, they do it.
+      miss: On a 6-, they do it, but you’ll hear about it later.
+
+  - id: tinkering
+    name: Tinkering
+    aliases: [tinker]
+    category: standard
+    text: |-
+      When you go into your workspace to create something, repair something, solve a problem, or get to the bottom of something, tell the MC about it and ask if it’s possible. The MC will tell you “sure, no problem, but...” and then 1 to 4 of the following:
+      - It’s going to take hours/days/weeks/months of work.
+      - First you’ll have to get/make/fix/figure out [x].
+      - You’re going to need [x] to help you with it.
+      - It’s going to cost a ton of jingle.
+      - The best you’ll be able to do is not great, it’ll be poor, slow, weak or unreliable.
+      - It’s going to mean exposing yourself or others to serious danger.
+      - You’re going to have to add [x] to your workspace first.
+      - It’s going to take you several/dozens/hundreds of tries.
+      - You’re going to have to take [x] apart to do it.
+
+      The MC might connect them all with “and,” or might throw in a merciful “or.”
+      Once you’ve accomplished the necessaries, you can go ahead and accomplish your project.
+
+  - id: wealth
+    name: Wealth
+    category: standard
+    text: At the beginning of the session, if your holding or venue is secure and stable, roll+hard.
+    roll: hard
+    outcomes:
+      hit: On a 10+, during the session, your holding or venue has all of its surpluses.
+      partial: On a 7–9, your holding or venue has all of its surpluses, but choose 1 want.
+      miss: On a 6-, or if your holding or venue is in crisis, choose all of its wants.

@@ -1,4 +1,5 @@
 import type { StatValues } from '../engine/sheet.js';
+import type { FeatureState } from '../engine/state.js';
 import { UserError } from '../errors.js';
 
 export interface Character {
@@ -7,15 +8,30 @@ export interface Character {
   user_id: string;
   name: string;
   stats: StatValues;
+  features: FeatureState;
   version: number;
 }
 
-interface Row extends Omit<Character, 'stats'> {
+interface Row extends Omit<Character, 'stats' | 'features'> {
   stats: string;
+  feature_state: string;
 }
 
-const COLUMNS = 'id, campaign_id, user_id, name, stats, version';
-const fromRow = (row: Row): Character => ({ ...row, stats: JSON.parse(row.stats) as StatValues });
+const COLUMNS = 'id, campaign_id, user_id, name, stats, feature_state, version';
+const fromRow = ({ feature_state, ...row }: Row): Character => ({
+  ...row,
+  stats: JSON.parse(row.stats) as StatValues,
+  features: JSON.parse(feature_state) as FeatureState,
+});
+
+/** All characters in a campaign (for name suggestions). */
+export async function listCharacters(db: D1Database, campaignId: number): Promise<Character[]> {
+  const { results } = await db
+    .prepare(`SELECT ${COLUMNS} FROM characters WHERE campaign_id = ? ORDER BY name COLLATE NOCASE`)
+    .bind(campaignId)
+    .all<Row>();
+  return results.map(fromRow);
+}
 
 export async function getCharacter(db: D1Database, campaignId: number, userId: string): Promise<Character | null> {
   const row = await db
@@ -66,18 +82,24 @@ export async function updateCharacter<T>(
   db: D1Database,
   campaignId: number,
   userId: string,
-  change: (c: Character) => { name?: string; stats?: StatValues; result: T },
+  change: (c: Character) => { name?: string; stats?: StatValues; features?: FeatureState; result: T },
 ): Promise<{ before: Character; after: Character; result: T } | null> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const before = await getCharacter(db, campaignId, userId);
     if (!before) return null;
-    const { name, stats, result } = change(before);
+    const { name, stats, features, result } = change(before);
     const row = await db
       .prepare(
-        `UPDATE characters SET name = ?, stats = ?, version = version + 1, updated_at = unixepoch()
+        `UPDATE characters SET name = ?, stats = ?, feature_state = ?, version = version + 1, updated_at = unixepoch()
          WHERE id = ? AND version = ? RETURNING ${COLUMNS}`,
       )
-      .bind(name ?? before.name, JSON.stringify(stats ?? before.stats), before.id, before.version)
+      .bind(
+        name ?? before.name,
+        JSON.stringify(stats ?? before.stats),
+        JSON.stringify(features ?? before.features),
+        before.id,
+        before.version,
+      )
       .first<Row>();
     if (row) return { before, after: fromRow(row), result };
   }

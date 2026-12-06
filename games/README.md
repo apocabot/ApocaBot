@@ -45,8 +45,24 @@ If a line contains `: ` (colon and space) or starts with a special character suc
 | `str`              | 2d6 + that stat                                              |
 | `choose`           | 2d6 + a stat the player picks                                |
 | `{ choose: group }` | 2d6 + a stat the player picks from stats with that `group` |
+| `{ count: conditions }` | 2d6 + the number of boxes marked on a checks stat |
 | `plain`            | 2d6 + an optional bonus only                                 |
 | `{ dice: dam }`    | A dice expression (a die stat, `1d6`, ...) with no outcomes  |
+
+## Stats at a glance
+
+| `type:`    | For                                                                    |
+| ---------- | ---------------------------------------------------------------------- |
+| `modifier` | Rolled stats (STR, Cool, Danger); `group` for "roll with one of these" |
+| `counter`  | Plain numbers (HP, Cred, Level)                                        |
+| `track`    | "3 / 5" tracks (XP, Harm); `notes` for text at thresholds              |
+| `clock`    | Harm clocks with a label per step                                      |
+| `die`      | A die size (damage die)                                                |
+| `checks`   | Boxes to mark (conditions, faction marks), or free-text conditions     |
+
+Stats in `campaign_stats` are shared by the whole table (Masks Team). Relationships with other
+characters (Hx, Strings, Debts...) go under `relations`, and random tables live in
+`games/generators/`.
 
 The full reference, including stat types, is `schema/game.schema.ts`. To check a file locally,
 run `npm run build:games`.

@@ -221,17 +221,60 @@ makes that easy to filter.
 
 ### Phase 4: Remaining games
 
-Each game gets its YAML converted and reviewed, and its feature modules built and tested.
+Game rules live in YAML with a few general mechanisms; only The Veil's spikes are code.
 
-- [ ] Apocalypse World (Hx)
-- [ ] Burned Over (Hx)
-- [ ] Masks (Conditions, Influence, Team)
-- [ ] Monsterhearts (Strings, Conditions)
-- [ ] Monster of the Week (Experience on a miss)
-- [ ] The Sprawl (Links, Corps, NPCs, Drones, Weapons, Mission clock?)
-- [ ] The Veil (states, Spike)
-- [ ] Uncharted Worlds
-- [ ] Urban Shadows (Debts, Factions, Corruption)
+- [x] Specs of v1's game-specific mechanics, read from `legacy/functions/*` (bugs not copied)
+- [x] Schema additions:
+  - stat types `clock` (harm clocks with a label per segment) and `checks` (fixed choices or
+    free text, `affects` gives roll penalties)
+  - stat `aliases`; track `notes` at thresholds; `cap_note`
+  - roll `{ count: <checks stat> }`
+  - `critical_at`; `on_miss`; `campaign_stats`; `relations`; `generators`; `features: [spikes]`
+- [x] Relations: one engine for number (Hx, Links, Giri), count (Strings, Debts) and flag
+      (Influence), with sides, overflow/underflow wraps that mark XP, and `/move with:` for rolls.
+      Each relation id is a command: `/hx`, `/strings`, `/links`, `/giri`, `/debts`, `/influence`.
+- [x] `/mark` and `/clear` for conditions, faction marks, free-text conditions and tracks (mark
+      XP, clear corruption), plus shared stats
+- [x] Shared stats (Masks Team, The Veil Prep) in `campaigns.state` (migration 0003), editable
+      with `/stat` and `/mark`
+- [x] `/game option` for optional rules (mark Potential/XP on a miss, now applied automatically
+      rather than v1's reminder)
+- [x] `/generate` from `games/generators/cyberpunk.yaml` (shared by The Sprawl and The Veil);
+      `/spike` and automatic spikes on `/move` for The Veil
+- [x] All nine games converted and hand-reviewed (by parallel agents, then checked together):
+  - [x] Apocalypse World (Hx, harm clock)
+  - [x] Burned Over (Hx, harm clock)
+  - [x] Masks (labels, conditions with penalties, Influence, Team, Potential on a miss)
+  - [x] Monsterhearts (Strings, free-text conditions, XP on a miss)
+  - [x] Monster of the Week (luck, harm thresholds)
+  - [x] The Sprawl (Links, harm clock, Cred, generators)
+  - [x] The Veil (states with spikes, Giri, Prep, generators)
+  - [x] Uncharted Worlds (13+ great success)
+  - [x] Urban Shadows (Debts, faction marks, corruption)
+- [x] Smoke test of every game: set game, create character, set stats, roll a move (119 tests)
+- [x] Deployed to dev (migration 0003); 19 commands registered
+- [ ] Play-test a few games in the test server
+- [ ] Answer the content questions below (needs the rulebooks)
+
+#### Content questions from conversion
+
+The agents kept v1's text and noted where it may differ from the books:
+
+- **Apocalypse World:** Suffer Harm uses a nested list; check it renders well in Discord. Help or
+  Interfere keeps v1's +2/-2 wording.
+- **Burned Over:** the "help/interrupt an NPC" texts were rewritten (v1 reused the PC text). The
+  game's author isn't credited because v1 doesn't name them.
+- **Monster of the Week:** Big Magic rolls +Weird as in v1; the book may make it a negotiation
+  with no roll. Protect Someone's 10+ now says "Also choose an extra:".
+- **Masks:** should Reject Influence roll a Label? (Currently a plain 2d6 + bonus.) No text move
+  explains Influence any more; `/influence` covers tracking.
+- **The Veil:** Leverage is `plain` and players add Giri with `/move with:`. Link rolls a chosen
+  state, but its text only says "and roll".
+- **The Sprawl:** Declare a Contact, Produce Equipment, Reveal Knowledge and Conduct an
+  Operation are under "Other Moves" (v1's grouping).
+- **Uncharted Worlds:** Shields Up lets the player choose a stat, which may not match the rules.
+- **Urban Shadows:** Lead a Group into Battle's 7–9 wording was reconstructed. Check the
+  category names "Battle Moves" and "Debt Moves" (Drop Someone's Name).
 
 ### Phase 5: Data migration
 
@@ -288,6 +331,11 @@ Slash commands stay either way: they're the quick path and what screen readers h
 | 2026-12-06 | `/game set` on a channel that already has a campaign starts a new campaign. The old one and its characters stay in the database (v1 deleted them).                                                                                                                                                                                                                  |
 | 2026-12-06 | Character writes use a `version` column (optimistic concurrency, 3 attempts), so simultaneous commands can't overwrite each other.                                                                                                                                                                                                                                  |
 | 2026-12-06 | `/move` without a character still shows the move text, with a hint, instead of an error.                                                                                                                                                                                                                                                                            |
+| 2026-12-06 | Game mechanics are data where possible. New stat types (`clock`, `checks`), relations, shared stats and generators cover eight of the nine games; only The Veil's spikes are code (`src/engine/spikes.ts`).                                                                                                                                                         |
+| 2026-12-06 | Each relation id becomes its own command (`/hx`, `/strings`...), because players know the names. Games that share an id (Apocalypse World and Burned Over `/hx`) must define it the same way; the build checks this.                                                                                                                                                |
+| 2026-12-06 | v1 only _reminded_ players to mark XP on a miss, and said "mark experience" when Hx wrapped without marking it. v2 marks both automatically and says what changed.                                                                                                                                                                                                  |
+| 2026-12-06 | `/mark` prefers checkbox choices over stats with the same name (Urban Shadows "night" means the faction mark, not the Night stat), and never changes modifier stats.                                                                                                                                                                                                |
+| 2026-12-06 | v1's spike bugs fixed: setting 5 spikes by hand now spikes the state, and 0 alleviates it.                                                                                                                                                                                                                                                                          |
 | 2026-12-06 | A visual sheet (interactive messages, then possibly a Discord Activity) is deferred to Phase 7, after cutover.                                                                                                                                                                                                                                                      |
 | 2026-12-06 | Custom moves live in `/move` (autocomplete value `custom:<slug>`) rather than a separate "use" command. Their roll is any dice expression: 2d6-style rolls get outcome bands, other dice just total.                                                                                                                                                                |
 | 2026-12-06 | Buttons and forms use custom_id `<command>:<action>:<payload>`, routed to the command's `button`/`modal` handler. Buttons hold all the state they need, so old messages keep working after a redeploy.                                                                                                                                                              |

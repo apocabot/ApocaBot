@@ -1,0 +1,382 @@
+# Urban Shadows. Converted from v1 by scripts/convert-legacy.ts, then hand-reviewed (2026-12-06).
+# Field reference: schema/game.schema.ts. Check your edits with: npm run build:games
+id: urban-shadows
+name: Urban Shadows
+icon: https://i.imgur.com/Cmgo3Cf.jpg
+credits: Urban Shadows by Andrew Medeiros and Mark Diaz Truman, Magpie Games.
+stats:
+  - { id: blood, label: Blood, type: modifier }
+  - { id: heart, label: Heart, type: modifier }
+  - { id: mind, label: Mind, type: modifier }
+  - { id: spirit, label: Spirit, type: modifier }
+  - { id: mortality, label: Mortality, aliases: [mort], type: modifier, group: faction }
+  - { id: night, label: Night, type: modifier, group: faction }
+  - { id: power, label: Power, type: modifier, group: faction }
+  - { id: wild, label: Wild, type: modifier, group: faction }
+  - id: harm
+    label: Harm
+    type: track
+    max: 5
+    can_exceed: true
+    notes: { 1: Faint harm, 2: Grievous harm, 4: Critical harm!, 6: You are dead! }
+  - {
+      id: corruption,
+      label: Corruption,
+      aliases: [corrupt],
+      type: track,
+      max: 5,
+      full_note: Unlock a corruption advance and clear your corruption track.,
+    }
+  - id: marks
+    label: Faction marks
+    type: checks
+    choices:
+      - { id: mortality, label: Mortality }
+      - { id: night, label: Night }
+      - { id: power, label: Power }
+      - { id: wild, label: Wild }
+    full_note: 'All four factions marked: clear the marks and advance.'
+relations:
+  - id: debts
+    label: Debts
+    description: Debts between you and others
+    kind: count
+    sides: [{ id: owed_to_you, label: Owes you }, { id: you_owe, label: You owe }]
+categories:
+  - { id: basic, name: Basic Moves }
+  - { id: faction, name: Faction Moves }
+  - { id: debt, name: Debt Moves }
+  - { id: corruption, name: Corruption }
+  - { id: battle, name: Battle Moves }
+  - { id: session, name: Session Moves }
+moves:
+  - id: unleash-an-attack
+    name: Unleash an Attack
+    aliases: [unleash, attack, unleashattack, unleashanattack]
+    category: basic
+    text: When you unleash an attack on someone, roll with Blood.
+    roll: blood
+    outcomes:
+      hit: |-
+        On a 10+, you inflict harm as established, and choose 1:
+        • Inflict terrible harm
+        • Take something from them
+      partial: |-
+        On a 7–9, you inflict harm as established, and choose 1:
+        • Inflict terrible harm
+        • Take something from them
+        And also choose 1 from below as well:
+        • They inflict harm on you
+        • You find yourself in a bad spot
+      miss: On a 6-, brace yourself...
+
+  - id: escape-a-situation
+    name: Escape a Situation
+    aliases: [escape, escapesituation, situation, escapeasituation]
+    category: basic
+    text: When you take advantage of an opening to escape a situation, roll with Blood.
+    roll: blood
+    outcomes:
+      hit: |-
+        On a 10+, you get away and choose 1:
+
+        • You suffer harm during your escape
+        • You end up in another dangerous situation
+        • You leave something important behind
+        • You owe someone a Debt for your escape
+        • You give in to your base nature and mark corruption
+      partial: |-
+        On a 7–9, you get away and choose 2:
+
+        • You suffer harm during your escape
+        • You end up in another dangerous situation
+        • You leave something important behind
+        • You owe someone a Debt for your escape
+        • You give in to your base nature and mark corruption
+      miss: On a 6-, brace yourself...
+
+  - id: persuade-an-npc
+    name: Persuade an NPC
+    aliases: [persuade, persuadenpc, persuadeannpc]
+    category: basic
+    text: When you persuade an NPC through seduction, promises, or threats, roll with Heart. If you **cash in a Debt** you have with them before rolling, you may __add +3__ to your roll.
+    roll: heart
+    outcomes:
+      hit: On a 10+, they do what you ask.
+      partial: On a 7–9, they modify the terms or demand a Debt.
+      miss: On a 6-, brace yourself...
+
+  - id: figure-someone-out
+    name: Figure Someone Out
+    aliases: [figure, figureout, figuresomeone, figuresomeoneout]
+    category: basic
+    text: |-
+      When you try to figure someone out, roll with Mind.
+
+      • Who’s pulling your character’s strings?
+      • What’s your character’s beef with ______?
+      • What’s your character hoping to get from ______?
+      • How could I get your character to ______?
+      • What does your character worry might happen?
+      • How could I put your character in my Debt?
+    roll: mind
+    outcomes:
+      hit: |-
+        On a 10+, hold 2. While you're interacting with them, spend your hold 1-for-1 to ask their player a question:
+
+        • Who’s pulling your character’s strings?
+        • What’s your character’s beef with ______?
+        • What’s your character hoping to get from ______?
+        • How could I get your character to ______?
+        • What does your character worry might happen?
+        • How could I put your character in my Debt?
+
+        If you're in their Faction, ask an additional question, even on a miss.
+      partial: |-
+        On a 7–9, hold 2 and they hold 1 on you as well. While you're interacting with them, spend your hold 1-for-1 to ask their player a question:
+
+        • Who’s pulling your character’s strings?
+        • What’s your character’s beef with ______?
+        • What’s your character hoping to get from ______?
+        • How could I get your character to ______?
+        • What does your character worry might happen?
+        • How could I put your character in my Debt?
+
+        If you're in their Faction, ask an additional question, even on a miss.
+      miss: |-
+        On a 6-, if you're in their Faction, ask a question.
+
+        • Who’s pulling your character’s strings?
+        • What’s your character’s beef with ______?
+        • What’s your character hoping to get from ______?
+        • How could I get your character to ______?
+        • What does your character worry might happen?
+        • How could I put your character in my Debt?
+
+  - id: mislead-distract-or-trick
+    name: Mislead, Distract, or Trick
+    aliases: [mislead, distract, trick, mdt, mdot]
+    category: basic
+    text: When you try to mislead, distract, or trick someone, roll with Mind.
+    roll: mind
+    outcomes:
+      hit: |-
+        On a 10+, they are fooled, at least for a moment. Pick 3:
+
+        • You create an opportunity
+        • You expose a weakness or flaw
+        • You confuse them for some time
+        • You avoid further entanglement
+      partial: |-
+        On a 7–9, they are fooled, at least for a moment. Pick 2:
+
+        • You create an opportunity
+        • You expose a weakness or flaw
+        • You confuse them for some time
+        • You avoid further entanglement
+      miss: On a 6-, brace yourself...
+
+  - id: keep-your-cool
+    name: Keep Your Cool
+    aliases: [kyc, cool]
+    category: basic
+    text: When things get real and you keep your cool, tell the MC what situation you want to avoid and roll with Spirit.
+    roll: spirit
+    outcomes:
+      hit: On a 10+, all's well.
+      partial: On a 7-9, the MC will tell you what it's gonna cost you.
+      miss: On a 6-, brace yourself...
+
+  - id: let-it-out
+    name: Let It Out
+    aliases: [let, letout, letitout]
+    category: basic
+    text: When you let out the power within you, roll with Spirit.
+    roll: spirit
+    outcomes:
+      hit: |-
+        On a 10+, choose 1 and mark corruption. Also, you may ignore the corruption or choose another from the list.
+
+        • Take +1 forward on your next roll
+        • Extend your senses, supernatural or otherwise
+        • Frighten, intimidate, or impress your opposition
+        • Take definite hold of something vulnerable or exposed
+      partial: |-
+        On a 7–9, choose 1 and mark corruption.
+
+        • Take +1 forward on your next roll
+        • Extend your senses, supernatural or otherwise
+        • Frighten, intimidate, or impress your opposition
+        • Take definite hold of something vulnerable or exposed
+      miss: On a 6-, brace yourself...
+
+  - id: lend-a-hand-or-get-in-the-way
+    name: Lend a Hand or Get in the Way
+    aliases: [lend, get, lendhand, getinway, lendahand, getintheway, lah, gitw]
+    category: basic
+    text: When you lend a hand or get in the way after a PC has rolled, roll with their Faction.
+    roll: { choose: faction }
+    outcomes:
+      hit: On a 10+, give them a +1 or -2 to their roll.
+      partial: On a 7–9, give them a +1 or -2 to their roll and you expose yourself to danger, entanglement, or cost.
+      miss: On a 6-, brace yourself...
+
+  - id: factions
+    name: Factions
+    aliases: [faction]
+    category: faction
+    text: |-
+      The Faction stats (Mortality, Night, Power and Wild) describe your character's relationship to the various political groupings in the game.
+
+      Whenever you make a Faction move, trigger an intimacy move, cash in a Debt or honor a Debt, mark the Faction involved (/mark). Once you've marked all four Factions, clear the marks and advance.
+
+  - id: hit-the-streets
+    name: Hit the Streets
+    aliases: [hit, hitstreets, streets, hitthestreets]
+    category: faction
+    text: When you hit the streets to get what you need, name who you’re going to and roll with their Faction.
+    roll: { choose: faction }
+    outcomes:
+      hit: On a 10+, they’re available and have the stuff.
+      partial: |-
+        On a 7–9, choose 1:
+
+        • Whoever you're going to is juggling their own problems
+        • Whatever you need is more costly than anticipated
+      miss: On a 6-, brace yourself...
+
+  - id: put-a-face-to-a-name
+    name: Put a Face to a Name
+    aliases: [put, putface, putfacetoname, face]
+    category: faction
+    text: When you put a face to a name or vice versa, roll with their Faction.
+    roll: { choose: faction }
+    outcomes:
+      hit: On a 10+, you know their reputation; the GM tells you what most people know about them. You’ve also dealt with them before; learn something interesting and useful about them or they owe you a Debt.
+      partial: On a 7–9, you know their reputation; the GM tells you what most people know about them.
+      miss: On a 6-, you don’t know them or you owe them; the MC will tell you which.
+
+  - id: investigate-a-place-of-power
+    name: Investigate a Place of Power
+    aliases: [investigate, invest, inv, investigateplace, place, power]
+    category: faction
+    text: When you investigate a place of power, roll with the Faction that owns it.
+    roll: { choose: faction }
+    outcomes:
+      hit: On a 10+, you see below the surface to the reality underneath. You can also ask the MC one question about the schemes and politics of the Faction in question.
+      partial: On a 7–9, you see below the surface to the reality underneath.
+      miss: On a 6-, brace yourself...
+
+  - id: do-someone-a-favor
+    name: Do Someone a Favor
+    aliases: [favor, dofavor, doafavor, dosomeoneafavor]
+    category: debt
+    text: When you do someone a favor, they owe you a Debt.
+
+  - id: cash-in-a-debt
+    name: Cash in a Debt
+    aliases: [cash, cashin]
+    category: debt
+    text: |-
+      When you cash in a Debt, remind your debtor why they owe you in order to...
+
+      ...make a PC:
+
+      • Do you a favor at moderate cost
+      • Lend a hand to your efforts
+      • Get in the way of someone else
+      • Answer a question honestly
+      • Erase a Debt they hold on someone else
+
+      ...make an NPC:
+
+      • Answer a question honestly about their Faction
+      • Introduce you to a powerful member of their Faction
+      • Give you a worthy and useful gift without cost
+      • Erase a Debt they hold on someone
+      • Give you a Debt they have on someone else
+      • Give you +3 to persuade them (choose before rolling)
+
+  - id: refuse-to-honor-a-debt
+    name: Refuse to Honor a Debt
+    aliases: [refuse, honor, refusetohonordebt]
+    category: debt
+    text: When you refuse to honor a debt, roll with Heart.
+    roll: heart
+    outcomes:
+      hit: On a 10+, you weasel out of the current deal, but still owe the Debt.
+      partial: |-
+        On a 7–9, you weasel out of the current deal, but still owe the Debt. Choose 1:
+
+        • You owe them an additional Debt
+        • You lose face with their faction
+        • You mark corruption
+      miss: |-
+        On a 6-, you can’t avoid the noose. You either honor your Debt or face the consequences: they pick two from the list below or force you to lose all the Debts owed to you.
+
+        • You owe them an additional Debt
+        • You lose face with their faction
+        • You mark corruption
+
+  - id: drop-someones-name
+    name: Drop Someone's Name
+    aliases: [drop, dropname, namedrop, name]
+    category: debt
+    text: When you drop the name of someone who owes you a Debt, roll with their Faction.
+    roll: { choose: faction }
+    outcomes:
+      hit: On a 10+, their name carries weight and gives you an opening or opportunity. You also keep the Debt and mark their Faction.
+      partial: On a 7–9, their name carries weight and gives you an opening or opportunity.
+      miss: On a 6-, erase the Debt and brace yourself...
+
+  - id: corruption
+    name: Corruption
+    aliases: [corrupt]
+    category: corruption
+    text: |-
+      Marking corruption checks off a box on your corruption track. When you've checked off all five boxes, you unlock a corruption advance and clear your corruption track to start anew.
+
+      To mark corruption, use /mark corruption. To clear your corruption track, use /clear corruption.
+
+  - id: lead-a-group-into-battle
+    name: Lead a Group into Battle
+    aliases: [lead, battle]
+    category: battle
+    text: When you lead a group into battle against another group, roll with Blood.
+    roll: blood
+    outcomes:
+      hit: |-
+        On a 10+, trade harm as established, and pick 3:
+        • Your group suffers little harm
+        • Your group inflicts terrible harm
+        • Your group seizes a vital position
+        • Your group avoids collateral damage
+      partial: |-
+        On a 7–9, trade harm as established, and pick 2:
+        • Your group suffers little harm
+        • Your group inflicts terrible harm
+        • Your group seizes a vital position
+        • Your group avoids collateral damage
+      miss: On a 6-, brace yourself...
+
+  - id: session-intro
+    name: Session Intro
+    aliases: [intro, sessionintro]
+    category: session
+    text: At the beginning of every session, announce which character your character trusts the least; their player will spotlight a Faction for your character (that isn’t already marked). Mark that Faction. Tell the MC about a rumor or conflict that you’ve heard about that Faction, building on previous established information if you’d like, and roll with the Faction.
+    roll: { choose: faction }
+    outcomes:
+      hit: 'On a 10+, you’re prepared for the conflict you laid out: you’ve got a Debt on someone in that Faction or a useful piece of information or equipment, your choice.'
+      partial: 'On a 7–9, you’re neck deep in it: you owe someone in that Faction a Debt, and someone in that Faction owes a Debt to you.'
+      miss: 'On a 6-, you’re caught flat-footed, unprepared, or unaware: the MC will tell you who is coming at you.'
+
+  - id: session-end
+    name: Session End
+    aliases: [end, sessionend]
+    category: session
+    text: |-
+      At the end of every session:
+
+      • If you learned something meaningful about a Faction, increase your score in that Faction by 1 and decrease your score in a different Faction by 1. Tell the MC how your relationships to those communities have changed.
+      • If someone did you a favor at a cost, tell the group; you owe them a Debt.
+      • If you did someone a favor without redress, tell the group; they owe you a Debt.

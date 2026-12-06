@@ -14,7 +14,8 @@ export type Sign = 1 | -1;
 
 export type Term =
   | { kind: 'dice'; sign: Sign; count: number; sides: number }
-  | { kind: 'mod'; sign: Sign; value: number }
+  /** label: shown in the breakdown, e.g. "Hx with Lucky" or "Afraid". */
+  | { kind: 'mod'; sign: Sign; value: number; label?: string }
   | { kind: 'stat'; sign: Sign; name: string };
 
 export const LIMITS = { maxCount: 200, maxSides: 2000, maxTerms: 20 } as const;
@@ -84,7 +85,7 @@ export type StatLookup = (name: string) => number | string | undefined;
 
 export type EvaluatedTerm =
   | { kind: 'dice'; sign: Sign; count: number; sides: number; rolls: number[]; subtotal: number }
-  | { kind: 'mod'; sign: Sign; value: number; subtotal: number }
+  | { kind: 'mod'; sign: Sign; value: number; label?: string; subtotal: number }
   | { kind: 'stat'; sign: Sign; name: string; value: number; die?: { sides: number; roll: number }; subtotal: number };
 
 export type Outcome = 'hit' | 'partial' | 'miss';
@@ -142,7 +143,7 @@ export function describeRoll(result: RollResult): string {
         case 'dice':
           return `${op}${t.count}d${t.sides} (${t.rolls.join(', ')})`;
         case 'mod':
-          return `${op}${t.value}`;
+          return t.label ? `${op}${t.label} (${t.value})` : `${op}${t.value}`;
         case 'stat':
           return t.die
             ? `${op}${t.name.toUpperCase()} d${t.die.sides} (${t.die.roll})`

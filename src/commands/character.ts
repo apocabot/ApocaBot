@@ -11,7 +11,9 @@ import { ephemeral, reply } from '../discord/util.js';
 import { UserError } from '../errors.js';
 import {
   applySet,
+  campaignScope,
   defaultStats,
+  formatStat,
   describeChange,
   parseAssignments,
   renderSheet,
@@ -22,6 +24,9 @@ import {
 import type { Game } from '../games/index.js';
 import { myCharacter, requireMyCharacter, requireTable, statExample } from './context.js';
 import { renderItems } from './items.js';
+import { getCampaignState } from '../db/campaigns.js';
+import { entries, formatEntry, NO_SIDE, sideLabel, type RelationState } from '../engine/relations.js';
+import { spikeMarker } from '../engine/spikes.js';
 import type { Command } from './types.js';
 
 const nameOption = {
@@ -130,11 +135,19 @@ export const characterCommand: Command = {
           : `<@${target}> doesn't have a character in this channel's campaign.`,
       );
     }
-    const [gear, notes] = await Promise.all([
+    const [gear, notes, shared] = await Promise.all([
       listItems(env.DB, character.id, 'gear'),
       listItems(env.DB, character.id, 'note'),
+      getCampaignState(env.DB, campaign.id),
     ]);
-    const sections = [renderSheet(game, character.stats)];
+    const sections = [renderSheet(game, character.stats, (s) => spikeMarker(character.features.spikes, s.id))];
+    const relations = renderRelations(game, character.features.relations);
+    if (relations) sections.push(relations);
+    const scope = campaignScope(game);
+    const sharedLines = game.campaign_stats.map(
+      (s) => `**${s.label} (shared):** ${formatStat(scope, s, shared.stats)}`,
+    );
+    if (sharedLines.length) sections.push(sharedLines.join('\n'));
     if (gear.length) sections.push(`**Gear**\n${renderItems(gear)}`);
     if (notes.length) sections.push(`**Notes**\n${renderItems(notes)}`);
     return reply(
@@ -170,10 +183,25 @@ export const characterCommand: Command = {
   },
 };
 
-/** The character's stats as editable "id value" lines (unset dice are left out). */
+/** "**Hx:** Lucky +2, Bob -1" lines for the game's relations that have entries. */
+function renderRelations(game: Game, state: Record<string, RelationState> | undefined): string {
+  return game.relations
+    .flatMap((r) =>
+      (r.sides?.map((s) => s.id) ?? [NO_SIDE]).flatMap((side) => {
+        const list = entries(state?.[r.id], side);
+        if (!list.length) return [];
+        const heading = sideLabel(r, side) ? `${r.label} (${sideLabel(r, side)})` : r.label;
+        return [`**${heading}:** ${list.map((e) => formatEntry(r, e)).join(', ')}`];
+      }),
+    )
+    .join('\n');
+}
+
+/** The character's stats as editable "id value" lines (unset dice and checks are left out). */
 function statLines(game: Game, character: Character): string {
   return game.stats
     .flatMap((s) => {
+      if (s.type === 'checks') return [];
       const v = statValue(game, character.stats, s.id);
       if (v === undefined || v === '') return [];
       return [`${s.id} ${s.type === 'modifier' && typeof v === 'number' ? signed(v) : v}`];

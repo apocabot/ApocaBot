@@ -15,7 +15,9 @@ import {
   type StatLookup,
   type Term,
 } from './dice.js';
-import { statValue, type StatValues } from './sheet.js';
+import { numericValue, statValue, type StatValues } from './sheet.js';
+import { applySpikes, type SpikeState } from './spikes.js';
+import type { FeatureState } from './state.js';
 
 export type Band = 'critical' | 'hit' | 'partial' | 'miss';
 
@@ -26,17 +28,24 @@ export interface Outcomes {
   miss?: string | null;
 }
 
+/** Side effects a roll has on the character, for the command to save, plus notes to show. */
+export interface RollEffects {
+  /** New spike state (The Veil), if the roll changed it. */
+  spikes?: SpikeState;
+  notes: string[];
+}
+
 export type MoveResult =
   | { kind: 'text' }
-  | { kind: 'dice'; roll: RollResult; expression: Term[] }
-  | {
+  | ({ kind: 'dice'; roll: RollResult; expression: Term[] } & RollEffects)
+  | ({
       kind: 'banded';
       roll: RollResult;
       band: Band;
       outcome: string;
       /** For critical: 'advanced' games, the 12+ text shown as a note under a 10+ result. */
       advancedNote?: string;
-    };
+    } & RollEffects);
 
 export interface MoveInput {
   /** The player's stats, or undefined if they have no character in this campaign. */
@@ -45,6 +54,10 @@ export interface MoveInput {
   chosenStat?: string;
   /** Extra expression such as "+1", "-1+1d4", "+str". */
   bonus?: string;
+  /** Named modifiers to add, e.g. { label: "Hx with Lucky", value: 2 } from /move's `with`. */
+  extras?: { label: string; value: number }[];
+  /** The character's feature state (for spikes). */
+  features?: FeatureState;
 }
 
 /** A move a table wrote for its campaign (stored in D1). */
@@ -71,8 +84,8 @@ export function statLookup(game: Game, stats: StatValues | undefined): StatLooku
     if (!stat) throw new MoveError(unknownStat(game, token));
     if (!stats)
       throw new NoCharacterError('You need a character to roll with stats. Create one with `/character new`.');
-    const value = statValue(game, stats, stat.id);
-    if (value === undefined) {
+    const value = stat.type === 'checks' ? numericValue(game, stats, stat.id) : statValue(game, stats, stat.id);
+    if (value === undefined || Array.isArray(value)) {
       const example = stat.type === 'die' ? `${stat.id} ${stat.choices[0]}` : `${stat.id} 1`;
       throw new MoveError(`Your ${stat.label} isn't set yet. Set it with \`/stat set\` (for example \`${example}\`).`);
     }
@@ -86,16 +99,26 @@ const unknownStat = (game: Game, token: string) =>
 export function resolveMove(game: Game, move: Move, input: MoveInput, rng: Rng): MoveResult {
   const roll = move.roll;
   if (roll === undefined) return { kind: 'text' };
-  const bonus = parseBonus(input.bonus);
+  const bonus = [...parseBonus(input.bonus), ...extraTerms(input)];
   const lookup = statLookup(game, input.stats);
 
   if (typeof roll === 'object' && 'dice' in roll) {
     const expression = [...parseRoll(roll.dice), ...bonus];
-    return { kind: 'dice', roll: evaluateRoll(expression, rng, lookup), expression };
+    return { kind: 'dice', roll: evaluateRoll(expression, rng, lookup), expression, notes: [] };
   }
 
-  const terms: Term[] = [{ kind: 'dice', sign: 1, count: 2, sides: 6 }];
-  if (roll === 'choose' || typeof roll === 'object') {
+  let terms: Term[] = [{ kind: 'dice', sign: 1, count: 2, sides: 6 }];
+  if (typeof roll === 'object' && 'count' in roll) {
+    const stat = game.stats.find((s) => s.id === roll.count)!;
+    if (!input.stats)
+      throw new NoCharacterError('You need a character to roll this move. Create one with `/character new`.');
+    terms.push({
+      kind: 'mod',
+      sign: 1,
+      value: numericValue(game, input.stats, stat.id) ?? 0,
+      label: `${stat.label} marked`,
+    });
+  } else if (roll === 'choose' || typeof roll === 'object') {
     const options = choosableStats(game, move);
     const chosen = input.chosenStat ? findStat(game, input.chosenStat)?.id : undefined;
     const picked = options.find((s) => s.id === chosen);
@@ -106,7 +129,43 @@ export function resolveMove(game: Game, move: Move, input: MoveInput, rng: Rng):
   } else if (roll !== 'plain') {
     terms.push({ kind: 'stat', sign: 1, name: roll });
   }
-  return banded(game, evaluateRoll([...terms, ...bonus], rng, lookup), move.outcomes!);
+  terms.push(...checkPenalties(game, move, input.stats));
+
+  const spiked = applySpikes(game, terms, input.features?.spikes);
+  if (spiked) {
+    // Resolve the state's value before spikes may replace it with a flat modifier.
+    // (Also makes sure the player has a character.)
+    lookup((terms.find((t) => t.kind === 'stat') as Extract<Term, { kind: 'stat' }>).name);
+    terms = spiked.terms;
+  }
+  const result = banded(game, evaluateRoll([...terms, ...bonus], rng, lookup), move.outcomes!);
+  return spiked ? { ...result, spikes: spiked.state, notes: spiked.notes } : result;
+}
+
+/** Marked checks that affect this move, e.g. Masks Afraid gives -2 to Directly Engage. */
+function checkPenalties(game: Game, move: Move, stats: StatValues | undefined): Term[] {
+  if (!stats) return [];
+  return game.stats.flatMap((s) => {
+    if (s.type !== 'checks' || !s.choices) return [];
+    const marked = (statValue(game, stats, s.id) as string[]) ?? [];
+    return s.choices
+      .filter((c) => c.affects?.moves.includes(move.id) && marked.includes(c.id))
+      .map((c): Term => ({
+        kind: 'mod',
+        sign: c.affects!.by < 0 ? -1 : 1,
+        value: Math.abs(c.affects!.by),
+        label: c.label,
+      }));
+  });
+}
+
+function extraTerms(input: MoveInput): Term[] {
+  return (input.extras ?? []).map((e) => ({
+    kind: 'mod',
+    sign: e.value < 0 ? -1 : 1,
+    value: Math.abs(e.value),
+    label: e.label,
+  }));
 }
 
 export function resolveCustomMove(game: Game, move: CustomMove, input: MoveInput, rng: Rng): MoveResult {
@@ -114,7 +173,7 @@ export function resolveCustomMove(game: Game, move: CustomMove, input: MoveInput
   const base = withDefaultDice(parseRoll(move.roll));
   const expression = [...base, ...parseBonus(input.bonus)];
   const result = evaluateRoll(expression, rng, statLookup(game, input.stats));
-  return isMoveRoll(base) ? banded(game, result, move) : { kind: 'dice', roll: result, expression };
+  return isMoveRoll(base) ? banded(game, result, move) : { kind: 'dice', roll: result, expression, notes: [] };
 }
 
 /** Checks a custom move's roll against the game and returns its tidy form ('' for none). */
@@ -138,8 +197,8 @@ export function isMoveRoll(terms: Term[]): boolean {
   return dice.length === 1 && dice[0]!.sign === 1 && dice[0]!.count === 2 && dice[0]!.sides === 6;
 }
 
-function banded(game: Game, roll: RollResult, outcomes: Outcomes): MoveResult {
-  const twelve = roll.total >= 12 && !!outcomes.critical;
+function banded(game: Game, roll: RollResult, outcomes: Outcomes): Extract<MoveResult, { kind: 'banded' }> {
+  const twelve = roll.total >= game.critical_at && !!outcomes.critical;
   const band: Band = twelve && game.critical === 'always' ? 'critical' : outcomeFor(roll.total);
   const advancedNote = twelve && game.critical === 'advanced' ? outcomes.critical! : undefined;
   return {
@@ -148,6 +207,7 @@ function banded(game: Game, roll: RollResult, outcomes: Outcomes): MoveResult {
     band,
     outcome: outcomes[band] ?? '',
     ...(advancedNote ? { advancedNote } : {}),
+    notes: [],
   };
 }
 

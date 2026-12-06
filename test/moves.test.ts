@@ -125,7 +125,7 @@ describe('GameSchema', () => {
       'no modifier stats have group "faction"',
     ));
   it('rejects reserved stat ids', () =>
-    expect(issues((g) => (g.stats[0].id = 'plain'))).toContain('this word is reserved; pick another stat id'));
+    expect(issues((g) => (g.stats[0].id = 'plain'))).toContain('this word is reserved; pick another id'));
   it('rejects duplicate ids', () =>
     expect(issues((g) => g.moves.push({ ...g.moves[0] }))).toContain('move id "act" is used twice'));
 });

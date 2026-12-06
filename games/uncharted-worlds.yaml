@@ -1,0 +1,252 @@
+# Uncharted Worlds. Converted from v1 by scripts/convert-legacy.ts, then hand-reviewed (2026-12-06).
+# Field reference: schema/game.schema.ts. Check your edits with: npm run build:games
+id: uncharted-worlds
+name: Uncharted Worlds
+icon: https://i.imgur.com/MJB1dGn.png
+credits: Uncharted Worlds by Sean Gomes.
+critical_at: 13
+critical: always
+stats:
+  # EXP here is Expertise, not experience points.
+  - { id: mettle, label: Mettle, aliases: [met], type: modifier }
+  - { id: expertise, label: Expertise, aliases: [exp], type: modifier }
+  - { id: physique, label: Physique, aliases: [phy], type: modifier }
+  - { id: influence, label: Influence, aliases: [inf], type: modifier }
+  - { id: interface, label: Interface, aliases: [int], type: modifier }
+  - { id: armor, label: Armor, aliases: [arm], type: modifier }
+categories:
+  - { id: basic, name: Basic Moves }
+  - { id: enterprise, name: Enterprise Moves }
+  - { id: advancement, name: Advancement }
+moves:
+  - id: face-adversity
+    name: Face Adversity
+    aliases: [faceadversity, face]
+    category: basic
+    text: |-
+      When you overcome opposition or danger using...
+      - stealth, piloting, accuracy, or discipline: +Mettle
+      - knowledge, mechanics, or first-aid: +Expertise
+      - athletics, endurance, strength, or health: +Physique
+      - charm, diplomacy, bargaining, or lies: +Influence
+      - open computer systems and networks: +Interface
+    roll: choose
+    outcomes:
+      hit: On a 10+, you overcome the opposition or danger, just as you described.
+      partial: On a 7-9, the danger is overcome, but at a price; the GM will offer you a cost or a hard choice.
+      miss: On a 6-, prepare for the worst...
+
+  - id: assessment
+    name: Assessment
+    aliases: [assess]
+    category: basic
+    text: |-
+      When you collect critical information about an important, dangerous or mysterious subject using...
+      - stealth, focus, or cunning: +Mettle
+      - research and experimentation: +Expertise
+      - exploration, labor, or strenuous activity: +Physique
+      - informants, interviews, or gossip: +Influence
+      - the SectorNet or open networks: +Interface
+    roll: choose
+    outcomes:
+      hit: On a 10+, you gain significant information about the subject, and earn a Data Point about it as well.
+      partial: On a 7-9, the GM will reveal interesting, potentially useful information about the subject. Or they might ask you.
+      miss: On a 6-, the GM will reveal facts about the subject you probably wish were not true.
+
+  - id: get-involved
+    name: Get Involved
+    aliases: [getinvolved, get]
+    category: basic
+    text: |-
+      When an ally makes a Move and you affect the result using...
+      - stealth, piloting, accuracy, or bravery: +Mettle
+      - education, mechanics, or first-aid: +Expertise
+      - athletics, endurance, strength, or health: +Physique
+      - charm, diplomacy, bargaining, or lies: +Influence
+      - open computer systems and networks: +Interface
+    roll: choose
+    outcomes:
+      hit: On a 10+, increase or decrease the level of success by one step.
+      partial: On a 7-9, increase or decrease the level of success by one step, but you incur a cost, complication or hard choice in order to get involved.
+      miss: On a 6-, prepare for the worst...
+
+  - id: open-fire
+    name: Open Fire
+    aliases: [openfire, open]
+    category: basic
+    text: When you engage enemy forces in long ranged, cover-to-cover firefights, describe your tactics and primary targets, then roll +Mettle.
+    roll: mettle
+    outcomes:
+      hit: On a 10+, you win this engagement. Your targets are dead, injured, incapacitated, retreating, pinned, surrendering, etc.
+      partial: |-
+        On a 7-9, you win this engagement. Your targets are dead, injured, incapacitated, retreating, pinned, surrendering, etc. But the GM will choose 1 or more of the following consequences:
+        - You suffer harm during the exchange.
+        - The exchange causes undesirable collateral damage.
+        - The battle shifts, changing threats or adding new ones.
+        - The targets actually suffer a lesser fate (GM chooses).
+      miss: On a 6-, be prepared for the worst...
+
+  - id: launch-assault
+    name: Launch Assault
+    aliases: [launchassault, launch, assault]
+    category: basic
+    text: When you engage enemy forces in chaotic close-quarters combat, describe your tactics and primary targets, then roll +Physique.
+    roll: physique
+    outcomes:
+      hit: On a 10+, you win this engagement. Your targets are dead, injured, incapacitated, retreating, pinned, surrendering, etc.
+      partial: |-
+        On a 7-9, you win this engagement. Your targets are dead, injured, incapacitated, retreating, pinned, surrendering, etc. But the GM will choose 1 or more of the following consequences:
+        - You suffer harm during the exchange.
+        - The exchange causes undesirable collateral damage.
+        - The battle shifts, changing threats or adding new ones.
+        - The targets actually suffer a lesser fate (GM chooses).
+      miss: On a 6-, be prepared for the worst...
+
+  - id: patch-up
+    name: Patch Up
+    aliases: [patchup, patch]
+    category: basic
+    text: When using appropriate medical supplies/tools to repair harm to people or machinery, roll +Expertise.
+    roll: expertise
+    outcomes:
+      hit: |-
+        On a 10+, choose 1 from the list below:
+        - Treat a single minor, major, or severe injury/damage.
+        - Treat a malfunction or minor debility.
+        - Stabilize a major debility.
+        - Perform a medical/technical procedure.
+      partial: |-
+        On a 7-9, choose 1 from the list below, but you've reached the limit of what you can do; you cannot re-attempt to Patch Up the subject for now:
+        - Treat a single minor, major, or severe injury/damage.
+        - Treat a malfunction or minor debility.
+        - Stabilize a major debility.
+        - Perform a medical/technical procedure.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: command
+    name: Command
+    category: basic
+    text: When you issue a command to a group that is inclined to follow your orders, roll +Influence.
+    roll: influence
+    outcomes:
+      hit: On a 10+, they follow those orders to the best of their ability, though there may be costs in time, resources or personnel.
+      partial: On a 7-9, they follow those orders to the best of their ability (though there may be costs in time, resources or personnel), but their disposition or effectiveness has been significantly impacted in some way. This crew will not accept a new Command until those issues have been dealt with.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: access
+    name: Access
+    category: basic
+    text: When you spend several minutes accessing a locked, protected system or network with the appropriate tools, roll +Interface.
+    roll: interface
+    outcomes:
+      hit: On a 10+, credentials verified, access granted. The system is now open to Interface-based Moves.
+      partial: On a 7-9, credentials verified, access granted. The system is now open to Interface-based Moves, but your breach is detected. The owners of the system will likely retaliate soon, either electronically, legally or physically.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: brace-for-impact
+    name: Brace for Impact
+    aliases: [braceforimpact, brace, impact]
+    category: basic
+    text: When you would suffer harm, the GM will tell you the Severity, then roll +Armor.
+    roll: armor
+    outcomes:
+      critical: On a 13+, the severity is reduced by two levels.
+      hit: On a 10-12, the severity is reduced by one level.
+      partial: On a 7-9, you suffer an injury of that severity.
+      miss: On a 6-, you also suffer debilities, incur costs/troubles, or suffer an injury of a greater severity, at the GM’s discretion.
+
+  - id: shields-up
+    name: Shields Up
+    aliases: [shieldsup, shields]
+    category: enterprise
+    text: When one of the starship sections would suffer damage from outside, the pilot rolls. If a character is at the shield station, they roll instead, and add their +Interface.
+    roll: choose
+    outcomes:
+      hit: On a 10+, the severity of the damage is reduced by two.
+      partial: On a 7-9, the severity of the damage is reduced by one.
+      miss: On a 6-, shields down! The section suffers damage, and the shields need to be repaired or recharged before they can be used again.
+
+  - id: wild-jump
+    name: Wild Jump
+    aliases: [wildjump, wild, jump]
+    category: enterprise
+    text: |-
+      When you force your ship to make a Wild Jump. Anything could happen:
+      - You find an uncharted world, ready for exploration.
+      - You find exploitable resources, there for the taking.
+      - You discover a scientifically-interesting phenomenon.
+      - You discover wreckage or ruins of unknown origin.
+      - You find a new path to a well-known destination.
+      - You encounter a faction or culture that is new to you.
+    roll: plain
+    outcomes:
+      hit: |-
+        On a 10+, the crew only suffers nausea, headaches, and other minor effects. You reach a point within a week's travel of your destination, or choose from the list below:
+        - You find an uncharted world, ready for exploration.
+        - You find exploitable resources, there for the taking.
+        - You discover a scientifically-interesting phenomenon.
+        - You discover wreckage or ruins of unknown origin.
+        - You find a new path to a well-known destination.
+        - You encounter a faction or culture that is new to you.
+      partial: |-
+        On a 7-9, the crew suffers nausea, headaches, and other effects. The illness and hallucinations are pronounced. The GM chooses one from the list below:
+        - You find an uncharted world, ready for exploration.
+        - You find exploitable resources, there for the taking.
+        - You discover a scientifically-interesting phenomenon.
+        - You discover wreckage or ruins of unknown origin.
+        - You find a new path to a well-known destination.
+        - You encounter a faction or culture that is new to you.
+      miss: On a 6-, the GM will describe the ugly, debilitating, terrifying consequences. It's full of stars.
+
+  - id: cramped-quarters
+    name: Cramped Quarters
+    aliases: [crampedquarters, cramped]
+    category: enterprise
+    text: When you've been trapped in cramped quarters with the same people for a significant amount of time (a leg of an interstellar journey, etc), choose a character trapped with you and roll.
+    roll: plain
+    outcomes:
+      hit: On a 10+, describe how the two of you bonded over the past few days.
+      partial: On a 7-9, reveal/discover the answer to their question about an aspect of yourself or your past.
+      miss: On a 6-, describe what caused the newest hurt feelings or bad blood between you.
+
+  - id: acquisition
+    name: Acquisition
+    aliases: [acquire]
+    category: enterprise
+    text: When you demand important services or assets from a market able to supply those demands, roll +0. If you offer a cargo unit as part of the deal, roll + that cargo's class.
+    roll: plain
+    outcomes:
+      critical: On a 13+, the deal goes through; you get what you asked for.
+      hit: On a 10-12, the deal goes through if the seller/market is amiably disposed toward the deal. Otherwise the deal will only go through if you accept a cost, a task, or a lesser asset/service instead of what you asked for.
+      partial: On a 7-9, the deal will only go through if you accept a cost, a task, or a lesser asset/service instead of what you asked for.
+      miss: On a 6-, the deal will only go through if you call in a Favor.
+
+  - id: barter
+    name: Barter
+    category: enterprise
+    text: When you exchange a foreign unit of cargo for local trade goods, roll + that cargo's class.
+    roll: plain
+    outcomes:
+      critical: On a 13+, you attract the attention of a faction or individual with a unique item or service to trade.
+      hit: On a 10-12, you get a higher Class cargo of local goods in exchange, to a max of Class 4.
+      partial: |-
+        On a 7-9, you get a higher Class cargo, to a max of Class 4, and the GM chooses one flaw:
+        - The negotiations take many days to complete.
+        - The goods need special care (fragile, hazardous, etc).
+        - The goods are very odd, distasteful or bizarre.
+        - The provenance or legality of the goods is dubious.
+      miss: On a 6-, prepare for the worst.
+
+  - id: advancement
+    name: Advancement
+    aliases: [advance, xp]
+    category: advancement
+    text: |-
+      During the course of the game, when a player notices that any character's actions fulfills their chosen trigger, every character gains 1 XP. Each character's advancement can only trigger once per session.
+
+      When a character has earned experience equal to their current number of skills, their player does the following in order:
+      1. Expend their accumulated experience points.
+      2. Choose a new skill from the career they were advancing.
+      3. Give up their current advancement method.
+      4. Choose a new advancement method, either in the same career or in a new career.
+      (You cannot choose the same advancement method twice.)

@@ -1,0 +1,408 @@
+# Monster of the Week. Converted from v1 by scripts/convert-legacy.ts, then hand-reviewed (2026-12-06).
+# Field reference: schema/game.schema.ts. Check your edits with: npm run build:games
+id: motw
+name: Monster of the Week
+icon: https://i.imgur.com/a9Bi8zM.jpg
+credits: Monster of the Week by Michael Sands.
+stats:
+  - { id: charm, label: CHARM, type: modifier }
+  - { id: cool, label: COOL, type: modifier }
+  - { id: sharp, label: SHARP, type: modifier }
+  - { id: tough, label: TOUGH, type: modifier }
+  - { id: weird, label: WEIRD, type: modifier }
+  - { id: luck, label: Luck spent, type: track, max: 7, notes: { 7: Doomed! } }
+  - { id: harm, label: Harm, type: track, max: 7, can_exceed: true, notes: { 4: Unstable!, 7: Dying!, 8: Dead } }
+  - { id: exp, label: EXP, type: track, max: 5, full_note: Level up! }
+categories:
+  - { id: basic, name: Basic Moves }
+  - { id: alternate-weird, name: Alternate Weird Moves }
+moves:
+  - id: kick-some-ass
+    name: Kick Some Ass
+    aliases: [ksa, kickass, kicksome, kicksomeass, ass]
+    category: basic
+    text: When you get into a fight and kick some ass, roll+tough.
+    roll: tough
+    outcomes:
+      hit: |-
+        On a 10+, you and whatever you're fighting inflict harm on each other, plus choose one extra effect:
+        - You gain the advantage: take +1 forward, or give +1 forward to another hunter
+        - You inflict terrible harm (+1 harm)
+        - You suffer less harm (-1 harm)
+        - You force them where you want them
+      partial: On a 7–9, you and whatever you're fighting inflict harm on each other.
+      miss: |-
+        On a 6-, you get your ass kicked instead. You suffer harm or get captured etc., but don't inflict harm.
+
+  - id: act-under-pressure
+    name: Act Under Pressure
+    aliases: [aup, act, actunder, underpressure, actunderpressure, pressure]
+    category: basic
+    text: When you act under pressure, roll+cool.
+    roll: cool
+    outcomes:
+      hit: On a 10+, you do what you set out to do.
+      partial: On a 7–9, the Keeper is going to give you a worse outcome, hard choice, or price to pay.
+      miss: On a 6-, things go to hell. The pressure overwhelms the Hunter.
+
+  - id: help-out
+    name: Help Out
+    aliases: [helpout]
+    category: basic
+    text: When you help another hunter, roll+cool.
+    roll: cool
+    outcomes:
+      hit: On a 10+, your help grants them +1 to their roll.
+      partial: On a 7–9, your help grants them +1 to their roll, but you also expose yourself to trouble or danger.
+      miss: |-
+        On a 6-, you expose yourself to trouble or danger, without helping. This could be the same danger as threatens the Hunter you are attempting to help or something else entirely.
+
+  - id: investigate-a-mystery
+    name: Investigate a Mystery
+    aliases: [iam, invest, investigate, investigatemystery, investigateamystery, mystery]
+    category: basic
+    text: |-
+      When you investigate a mystery, roll+sharp. You can ask:
+      - What happened here?
+      - What sort of creature is it?
+      - What can it do?
+      - What can hurt it?
+      - Where did it go?
+      - What was it going to do?
+      - What is being concealed here?
+
+      If you're investigating a phenomenon, you can also ask the **Phenomena** questions.
+    roll: sharp
+    outcomes:
+      hit: |-
+        On a 10+, hold 2. One hold can be spent to ask the Keeper one of the following questions:
+        - What happened here?
+        - What sort of creature is it?
+        - What can it do?
+        - What can hurt it?
+        - Where did it go?
+        - What was it going to do?
+        - What is being concealed here?
+      partial: |-
+        On a 7–9, hold 1. One hold can be spent to ask the Keeper one of the following questions:
+        - What happened here?
+        - What sort of creature is it?
+        - What can it do?
+        - What can hurt it?
+        - Where did it go?
+        - What was it going to do?
+        - What is being concealed here?
+      miss: |-
+        On a 6-, the hunter reveals some information to the monster, or whoever you are talking to. The Keeper (GM) may ask the player or Hunter questions they have to answer.
+
+  - id: manipulate-someone
+    name: Manipulate Someone
+    aliases: [manipulate, manipulatesomeone]
+    category: basic
+    text: Once you have given them a reason, tell them what you want them to do and roll+charm.
+    roll: charm
+    outcomes:
+      hit: On a 10+, they’ll do it for the reason you gave them. If you asked too much, they’ll tell you the minimum it would take for them to do it (or if there’s no way they’d do it).
+      partial: On a 7–9, they’ll do it, but only if you do something for them right now to show that you mean it. If you asked too much, they’ll tell you what, if anything, it would take for them to do it.
+      miss: On a 6-, your approach is completely wrong. You have offended or angered them.
+
+  - id: manipulate-hunter
+    name: Manipulate Another Hunter
+    aliases: [manhunt, hunter, huntermanipulate]
+    category: basic
+    text: Once you have given the other hunter a reason, tell them what you want them to do and roll+charm.
+    roll: charm
+    outcomes:
+      hit: On a 10+, if they do what you ask they mark experience and get +1 forward.
+      partial: On a 7–9, they mark experience if they do what you want.
+      miss: On a 6-, it's up to that Hunter to decide how badly you offend or annoy them. They mark experience if they don't do what you asked.
+
+  - id: protect-someone
+    name: Protect Someone
+    aliases: [protect, protectsomeone]
+    category: basic
+    text: When you prevent harm to another character, roll+tough.
+    roll: tough
+    outcomes:
+      hit: |-
+        On a 10+, you protect them okay, but you'll suffer some or all of the harm they were going to get. Also choose an extra:
+        - You suffer little harm (-1 harm)
+        - All impending danger is now focused on you
+        - You inflict harm on the enemy
+        - You hold the enemy back
+      partial: On a 7–9, you protect them okay, but you'll suffer some or all of the harm they were going to get.
+      miss: |-
+        On a 6-, you make things worse. The victim or Hunter will most likely be harmed, as well as receive a hard move reaction from the Keeper.
+
+  - id: read-a-bad-situation
+    name: Read a Bad Situation
+    aliases: [rabs, read, readasitch, readabadsituation, badsituation]
+    category: basic
+    text: |-
+      When you look around and read a bad situation, roll+sharp. You can ask:
+      - What's my best way in?
+      - What's my best way out?
+      - Are there any dangers we haven't noticed?
+      - What's the biggest threat?
+      - What's most vulnerable to me?
+      - What's the best way to protect the victims?
+    roll: sharp
+    outcomes:
+      hit: |-
+        On a 10+, hold 3. One hold can be spent to ask the Keeper one of the following questions (if you act on the answers, you get +1 ongoing while the information is relevant):
+        - What's my best way in?
+        - What's my best way out?
+        - Are there any dangers we haven't noticed?
+        - What's the biggest threat?
+        - What's most vulnerable to me?
+        - What's the best way to protect the victims?
+      partial: |-
+        On a 7–9, hold 1. One hold can be spent to ask the Keeper one of the following questions (if you act on the answers, you get +1 ongoing while the information is relevant):
+        - What's my best way in?
+        - What's my best way out?
+        - Are there any dangers we haven't noticed?
+        - What's the biggest threat?
+        - What's most vulnerable to me?
+        - What's the best way to protect the victims?
+      miss: |-
+        On a 6-, your Hunter has misread the situation, or has revealed tactical details to their enemies. The Keeper may ask the player or Hunter questions they have to answer.
+
+  - id: use-magic
+    name: Use Magic
+    aliases: [usemagic, magic]
+    category: basic
+    text: When you use magic, say what you're trying to achieve and how you do the spell, then roll+weird.
+    roll: weird
+    outcomes:
+      hit: |-
+        On a 10+, the magic works without issue: choose your effect (see **Magic Effects**).
+      partial: |-
+        On a 7–9, it works imperfectly: choose your effect and a glitch. The Keeper will decide what effect the glitch has (see **Magic Effects** and **Magic Glitches**).
+      miss: On a 6-, you lose control of the magic. This never ends well...
+
+  - id: big-magic
+    name: Big Magic
+    aliases: [big, bigmagic]
+    category: basic
+    text: |-
+      Use this when you want more than the Use Magic effects. Tell the Keeper what you want to do. They may require:
+      - You need to spend a lot of time (days or weeks) researching the magic ritual
+      - You need to experiment with the spell - there will be lots of failures before you get it right
+      - You need some rare and weird ingredients and supplies
+      - The spell will take a long time (hours or days) to cast
+      - You need a lot of people (2, 3, 7, 13, or more) to help
+      - The spell needs to be cast at a particular place and/or time
+      - You need to use magic as part of the ritual, perhaps to summon a monster, communicate with something, or bar the portal you opened
+      - It will have a specific side-effect or danger.
+    roll: weird
+    outcomes:
+      hit: |-
+        On a 10+, the magic works without issue: choose your effect (see **Magic Effects**).
+      partial: |-
+        On a 7–9, it works imperfectly: choose your effect and a glitch. The Keeper will decide what effect the glitch has (see **Magic Effects** and **Magic Glitches**).
+      miss: On a 6-, you lose control of the magic. This never ends well...
+
+  - id: effects
+    name: Magic Effects
+    aliases: [effects, magiceffects]
+    category: basic
+    text: |-
+      Use Magic effects:
+      - Inflict harm (1-harm ignore-armour magic obvious)
+      - Enchant a weapon. It gets +1 harm and +magic
+      - Do one thing that is beyond human limitations
+      - Bar a place or portal to a specific person or a type of creature
+      - Trap a specific person, minion, or monster
+      - Banish a spirit or curse from the person, object, or place it inhabits
+      - Summon a monster into the world
+      - Communicate with something that you do not share a language with
+      - Observe another place or time
+      - Heal 1-harm from an injury, or cure a disease, or neutralize a poison
+
+  - id: glitches
+    name: Magic Glitches
+    aliases: [glitches, magicglitches]
+    category: basic
+    text: |-
+      Use Magic glitches:
+      - The effect is weakened
+      - The effect is of short duration
+      - You take 1-harm ignore-armour magic
+      - The magic draws immediate, unwelcome attention
+      - It has a problematic side effect
+
+      The Keeper may say that:
+      - The spell requires weird materials
+      - The spell will take 10 seconds, 30 seconds, or 1 minute to cast
+      - The spell requires ritual chanting and gestures
+      - The spell requires you to draw arcane symbols
+      - You need one or two people to help cast the spell
+      - You need to refer to a tome of magic for the details
+
+  - id: phenomena
+    name: Phenomena
+    aliases: [phenom]
+    category: basic
+    text: |-
+      When investigating a phenomenon, you may also ask:
+      - How is this phenomenon doing this?
+      - What could fix it, cure it, or slow it down?
+      - How far does the effect reach?
+      - What will be affected next?
+
+  - id: empath
+    name: Empath
+    category: alternate-weird
+    text: When you open up your brain to feel the emotions of something right there in front of you, roll+weird.
+    roll: weird
+    outcomes:
+      hit: On a 10+, you gain a clear impression of their current emotional state and intentions. Take +1 forward when acting on this knowledge.
+      partial: On a 7–9, you gain a hazy impression of their current emotional state and intentions.
+      miss: On a 6-, your brain is overwhelmed with emotion.
+
+  - id: illuminated
+    name: Illuminated
+    aliases: [illum]
+    category: alternate-weird
+    text: When you telepathically ask the Secret Masters for aid, roll+weird.
+    roll: weird
+    outcomes:
+      hit: On a 10+, the Secret Masters reveal a key fact, clue, or technique that will help you.
+      partial: On a 7–9, the Secret Masters need you to complete a task for them. Once it is done, they reveal a key fact, clue, or technique that will help you.
+      miss: On a 6-, the Secret Masters' reply is terrible, garbled, or somehow dangerously wrong.
+
+  - id: no-limits
+    name: No Limits
+    aliases: [nolimits, limits]
+    category: alternate-weird
+    text: When you push your physical body past its limits, roll+weird.
+    roll: weird
+    outcomes:
+      hit: On a 10+, your body obeys your will, to the limits of physical possibility, for a moment.
+      partial: |-
+        On a 7–9, you do it but choose one consequence:
+        - Suffer 1-harm
+        - Take -1 forward
+        - You need to rest right now.
+      miss: On a 6-, something goes horribly wrong.
+
+  - id: past-lives
+    name: Past Lives
+    aliases: [pastlives, past, lives]
+    category: alternate-weird
+    text: |-
+      When you channel your previous incarnations to discover something, roll+weird. You can ask:
+      - What did a past life discover about ______?
+      - How did a past life deal with ______?
+      - What important hidden secret can a past life show me the way to?
+      - What did a past life learn too late to help them?
+      - What does a past life advise me to do now?
+    roll: weird
+    outcomes:
+      hit: |-
+        On a 10+, a past life has something useful to offer. Ask the Keeper two of the questions below:
+        - What did a past life discover about ______?
+        - How did a past life deal with ______?
+        - What important hidden secret can a past life show me the way to?
+        - What did a past life learn too late to help them?
+        - What does a past life advise me to do now?
+      partial: |-
+        On a 7–9, a past life has a little experience with this. Ask the Keeper one of the questions below:
+        - What did a past life discover about ______?
+        - How did a past life deal with ______?
+        - What important hidden secret can a past life show me the way to?
+        - What did a past life learn too late to help them?
+        - What does a past life advise me to do now?
+      miss: On a 6-, a past life takes over for a while.
+
+  - id: sensitive
+    name: Sensitive
+    aliases: [sense]
+    category: alternate-weird
+    text: When you open your brain to the psychic environment, roll+weird.
+    roll: weird
+    outcomes:
+      hit: On a 10+, you gain a definite impression (a vision, tangible aura, overheard thought, etc.) about something important.
+      partial: On a 7–9, you gain a hazy impression about something important.
+      miss: On a 6-, your brain makes contact with something dangerous.
+
+  - id: trust-your-gut
+    name: Trust Your Gut
+    aliases: [trust, trustgut, trustyourgut, gut]
+    category: alternate-weird
+    text: When you consult your instincts about what to do next, roll+weird.
+    roll: weird
+    outcomes:
+      hit: On a 10+, the Keeper will tell you where you should go. Wherever that is, it will be important. You get +1 ongoing on the way to this place.
+      partial: On a 7–9, the Keeper will tell you a general direction to go. Take +1 forward as you explore that.
+      miss: On a 6-, your instincts lead you into danger.
+
+  - id: telekinesis
+    name: Telekinesis
+    aliases: [tele]
+    category: alternate-weird
+    text: When you fling something with your mind, roll+weird.
+    roll: weird
+    outcomes:
+      hit: |-
+        On a 10+, you move it. Choose two options and mark 1-harm (anything not picked is not true):
+        - Something is held fast.
+        - Something is hurt (2-harm smash).
+        - Something catches fire.
+        - You can fling something bigger than a person.
+        - You keep it basically under control.
+        - You suffer 1 less harm.
+      partial: |-
+        On a 7–9, you move it but it hurts. Choose one option and mark 2-harm (anything not picked is not true):
+        - Something is held fast.
+        - Something is hurt (2-harm smash).
+        - Something catches fire.
+        - You can fling something bigger than a person.
+        - You keep it basically under control.
+        - You suffer 1 less harm.
+      miss: On a 6-, something goes horribly wrong.
+
+  - id: weird-science
+    name: Weird Science
+    aliases: [weirdscience, weirdsci, science]
+    category: alternate-weird
+    text: When you create or adapt a device to analyse or deal with strangeness, say what it will do and roll+weird.
+    roll: weird
+    outcomes:
+      hit: |-
+        On a 10+, you pick two requirements:
+        - It needs a rare and/or weird material.
+        - It won't be very reliable.
+        - It requires huge amounts of power or fuel.
+        - It will take a long time to get it working.
+        - It won't work exactly as you intended.
+        - You'll need help (beyond the hunters on your team) to finish it.
+      partial: |-
+        On a 7–9, you pick one requirement and the Keeper picks a second one:
+        - It needs a rare and/or weird material.
+        - It won't be very reliable.
+        - It requires huge amounts of power or fuel.
+        - It will take a long time to get it working.
+        - It won't work exactly as you intended.
+        - You'll need help (beyond the hunters on your team) to finish it.
+      miss: |-
+        On a 6-, something goes horribly wrong. You are still able to create your device, but the Keeper picks three requirements:
+        - It needs a rare and/or weird material.
+        - It won't be very reliable.
+        - It requires huge amounts of power or fuel.
+        - It will take a long time to get it working.
+        - It won't work exactly as you intended.
+        - You'll need help (beyond the hunters on your team) to finish it.
+
+  - id: end-of-session
+    name: End of Session
+    aliases: [session, sessionend, endsession, endofsession]
+    category: basic
+    text: |-
+      At the end of each session, the Keeper will ask the following questions:
+      - Did we conclude the current mystery?
+      - Did we save someone from certain death (or worse)?
+      - Did we learn something new and important about the world?
+      - Did we learn something new and important about one of the hunters?
+
+      If you get one or two “Yes” answers, **mark one experience**. If you get three or four, **mark two**.

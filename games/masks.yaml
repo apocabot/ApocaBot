@@ -1,0 +1,373 @@
+# Masks. Converted from v1 by scripts/convert-legacy.ts, then hand-reviewed (2026-12-06).
+# Field reference: schema/game.schema.ts. Check your edits with: npm run build:games
+id: masks
+name: Masks
+icon: https://i.imgur.com/ThMlFyE.png
+credits: Masks - A New Generation by Brendan Conway, published by Magpie Games.
+on_miss: { mark: potential, label: Potential on a miss }
+stats:
+  - id: danger
+    label: Danger
+    aliases: [dan]
+    type: modifier
+    min: -2
+    max: 3
+    cap_note: Labels can't go above +3 or below -2. Instead, mark a condition (GM's choice).
+  - id: freak
+    label: Freak
+    aliases: [fre]
+    type: modifier
+    min: -2
+    max: 3
+    cap_note: Labels can't go above +3 or below -2. Instead, mark a condition (GM's choice).
+  - id: savior
+    label: Savior
+    aliases: [sav]
+    type: modifier
+    min: -2
+    max: 3
+    cap_note: Labels can't go above +3 or below -2. Instead, mark a condition (GM's choice).
+  - id: superior
+    label: Superior
+    aliases: [sup]
+    type: modifier
+    min: -2
+    max: 3
+    cap_note: Labels can't go above +3 or below -2. Instead, mark a condition (GM's choice).
+  - id: mundane
+    label: Mundane
+    aliases: [mun]
+    type: modifier
+    min: -2
+    max: 3
+    cap_note: Labels can't go above +3 or below -2. Instead, mark a condition (GM's choice).
+  - id: conditions
+    label: Conditions
+    aliases: [con]
+    type: checks
+    choices:
+      - { id: afraid, label: Afraid, affects: { moves: [directly-engage-a-threat], by: -2 } }
+      - { id: angry, label: Angry, affects: { moves: [comfort-or-support, pierce-the-mask], by: -2 } }
+      - { id: guilty, label: Guilty, affects: { moves: [provoke-someone, assess-the-situation], by: -2 } }
+      - { id: hopeless, label: Hopeless, affects: { moves: [unleash-your-powers], by: -2 } }
+      - { id: insecure, label: Insecure, affects: { moves: [defend, reject-someones-influence], by: -2 } }
+    full_note: "All five conditions marked: you're taken out, lose consciousness or flee. You may clear one condition."
+  - { id: potential, label: Potential, aliases: [pot], type: track, max: 5, full_note: Advance! }
+campaign_stats:
+  - { id: team, label: Team, type: counter, min: 0 }
+relations:
+  - id: influence
+    label: Influence
+    description: Who has Influence over whom
+    kind: flag
+    sides:
+      - { id: over_you, label: Has influence over you }
+      - { id: over_them, label: You have influence over }
+categories:
+  - { id: basic, name: Basic Moves }
+  - { id: adult, name: Adult Moves }
+  - { id: rules, name: Conditions and Team }
+moves:
+  - id: directly-engage-a-threat
+    name: Directly Engage a Threat
+    aliases: [engage, directlyengage, engagethreat, directlyengagethreat, deat]
+    category: basic
+    text: When you *directly engage a threat*, roll + Danger.
+    roll: danger
+    outcomes:
+      hit: |-
+        On a 10+, trade blows and pick two:
+        • Resist or avoid their blows
+        • Take something from them
+        • Create an opportunity for your allies
+        • Impress, surprise, or frighten the opposition
+      partial: |-
+        On a 7–9, trade blows and pick one:
+        • Resist or avoid their blows
+        • Take something from them
+        • Create an opportunity for your allies
+        • Impress, surprise, or frighten the opposition
+      miss: On a 6-, be prepared for the worst...
+
+  - id: unleash-your-powers
+    name: Unleash Your Powers
+    aliases: [unleash, unleashyourpowers, unleashpowers, uyp]
+    category: basic
+    text: When you *unleash your powers* to overcome an obstacle, reshape your environment, or extend your senses, roll + Freak.
+    roll: freak
+    outcomes:
+      hit: On a 10+, you do it!
+      partial: On a 7–9, mark a condition or the GM will tell you how the effect is unstable or temporary.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: comfort-or-support
+    name: Comfort or Support
+    aliases: [comfort, support, comfortorsupport, cos]
+    category: basic
+    text: When you *comfort or support someone*, roll + Mundane.
+    roll: mundane
+    outcomes:
+      hit: 'On a 10+, they hear you: they mark potential, clear a condition, or shift Labels if they open up to you. You can also add a Team to the pool or clear a condition yourself.'
+      partial: 'On a 7–9, they hear you: they mark potential, clear a condition, or shift Labels if they open up to you.'
+      miss: On a 6-, be prepared for the worst...
+
+  - id: pierce-the-mask
+    name: Pierce the Mask
+    aliases: [pierce, piercemask, piercethemask, ptm]
+    category: basic
+    text: |-
+      When you *pierce someone’s mask* to see the person beneath, roll + Mundane. You can ask:
+      • What are you really planning?
+      • What do you want me to do?
+      • What do you intend to do?
+      • How could I get your character to ______?
+      • How could I gain Influence over you?
+    roll: mundane
+    outcomes:
+      hit: |-
+        On a 10+, ask 3:
+        • What are you really planning?
+        • What do you want me to do?
+        • What do you intend to do?
+        • How could I get your character to ______?
+        • How could I gain Influence over you?
+      partial: |-
+        On a 7–9, ask 1:
+        • What are you really planning?
+        • What do you want me to do?
+        • What do you intend to do?
+        • How could I get your character to ______?
+        • How could I gain Influence over you?
+      miss: On a 6-, be prepared for the worst...
+
+  - id: defend
+    name: Defend
+    category: basic
+    text: When you *defend someone or something from an immediate threat*, roll + Savior.
+    roll: savior
+    outcomes:
+      hit: |-
+        For *NPC threats*: on a 10+, you keep them safe and choose one:
+        • Add a Team to the pool
+        • Take Influence over someone you protect
+        • Clear a condition
+
+        For *PC threats*: on a 10+, give them -2 to their roll.
+      partial: |-
+        For *NPC threats*: on a 7–9, you keep them safe and choose one:
+        • Add a Team to the pool
+        • Take Influence over someone you protect
+        • Clear a condition
+        But it costs you: *expose yourself to danger or escalate the situation*.
+
+        For *PC threats*: on a 7–9, give them -2 to their roll but you expose yourself to cost, retribution, or judgment.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: assess-the-situation
+    name: Assess the Situation
+    aliases: [assess, assesssituation, assessthesituation, ats]
+    category: basic
+    text: |-
+      When you *assess the situation*, roll + Superior. You can ask:
+      • What here can I use to ______?
+      • What here is the biggest threat?
+      • What here is in the greatest danger?
+      • Who here is most vulnerable to me?
+      • How could we best end this quickly?
+    roll: superior
+    outcomes:
+      hit: |-
+        On a 10+, ask two questions from the list below and take +1 while acting on the answers.
+        • What here can I use to ______?
+        • What here is the biggest threat?
+        • What here is in the greatest danger?
+        • Who here is most vulnerable to me?
+        • How could we best end this quickly?
+      partial: |-
+        On a 7–9, ask one question from the list below and take +1 while acting on the answer.
+        • What here can I use to ______?
+        • What here is the biggest threat?
+        • What here is in the greatest danger?
+        • Who here is most vulnerable to me?
+        • How could we best end this quickly?
+      miss: On a 6-, be prepared for the worst...
+
+  - id: provoke-someone
+    name: Provoke Someone
+    aliases: [provoke, provokesomeone]
+    category: basic
+    text: When you *provoke someone* susceptible to your words, say what you’re trying to get them to do and roll + Superior.
+    roll: superior
+    outcomes:
+      hit: |-
+        For *NPCs*: on a 10+, they rise to the bait and do what you want.
+
+        For *PCs*: on a 10+, both:
+        • If they do it, add a Team to the pool
+        • If they don’t do it, they mark a condition
+      partial: |-
+        For *NPCs*: on a 7–9, they can instead choose one:
+        • They stumble: you take +1 forward against them
+        • They err: you gain a critical opportunity
+        • They overreact: you gain Influence over them
+
+        For *PCs*: on a 7–9, choose one:
+        • If they do it, add a Team to the pool
+        • If they don’t do it, they mark a condition
+      miss: On a 6-, be prepared for the worst...
+
+  - id: take-a-powerful-blow
+    name: Take a Powerful Blow
+    aliases: [take, blow, takeblow, takeablow, powerful, powerfulblow, takeapowerfulblow, tapb]
+    category: basic
+    text: When you *take a powerful blow*, roll + conditions marked.
+    roll: { count: conditions }
+    outcomes:
+      hit: |-
+        On a 10+, choose one:
+        • You must remove yourself from the situation: flee, pass out, etc.
+        • You lose control of yourself or your powers in a terrible way
+        • Two options from the 7–9 list
+      partial: |-
+        On a 7–9, choose one:
+        • You lash out verbally: provoke a teammate to foolhardy action or take advantage of your Influence to inflict a condition
+        • You give ground; your opposition gets an opportunity
+        • You struggle past the pain; mark two conditions
+      miss: On a 6-, you stand strong. Mark potential as normal, and say how you weather the blow.
+
+  - id: reject-someones-influence
+    name: Reject Someone's Influence
+    aliases: [reject, rejectinfluence, rejectsomeonesinfluence, rsi]
+    category: basic
+    text: When you *reject someone’s Influence*, roll.
+    roll: plain
+    outcomes:
+      hit: |-
+        On a 10+, you successfully hold to yourself and tune them out. Choose two:
+        • Clear a condition or mark potential by immediately acting to prove them wrong
+        • Shift one Label up and one Label down, your choice
+        • Cancel their Influence and take +1 forward against them
+      partial: |-
+        On a 7–9, you successfully hold to yourself and tune them out. Choose one:
+        • Clear a condition or mark potential by immediately acting to prove them wrong
+        • Shift one Label up and one Label down, your choice
+        • Cancel their Influence and take +1 forward against them
+      miss: On a 6-, their words hit you hard. Mark a condition, and the GM will adjust your Labels.
+
+  - id: end-of-session
+    name: End of Session
+    aliases: [end, endsession, session, endofsession, eos]
+    category: basic
+    text: |-
+      At the end of every session, choose one:
+      • __Grow closer to the team:__ Explain who made you feel welcome; give Influence to that character and clear a condition or mark potential.
+      • __Grow into your own image of yourself:__ Explain how you see yourself and why; shift one Label up and another down.
+      • __Grow away from the team:__ Explain why you feel detached. Take Influence over you away from another character.
+
+  - id: wield-your-powers
+    name: Wield Your Powers
+    aliases: [wield, wieldpowers, wieldyourpowers, wyp]
+    category: adult
+    text: When you *wield your powers* with precision or grace, roll + Freak.
+    roll: freak
+    outcomes:
+      hit: |-
+        On a 10+, choose two:
+        • Take hold of something vulnerable to you
+        • Create something useful from your environment
+        • Neutralize an opponent or threat, at least for now
+      partial: |-
+        On a 7–9, choose one:
+        • Take hold of something vulnerable to you
+        • Create something useful from your environment
+        • Neutralize an opponent or threat, at least for now
+      miss: On a 6-, be prepared for the worst...
+
+  - id: overwhelm-a-vulnerable-foe
+    name: Overwhelm a Vulnerable Foe
+    aliases: [overwhelm, overwhelmfoe, overwhelmafoe, oavf]
+    category: adult
+    text: When you *overwhelm a vulnerable foe*, roll + Danger.
+    roll: danger
+    outcomes:
+      hit: |-
+        On a 10+, the fight's over. They're done. Choose one:
+        • You take a powerful blow in turn
+        • You hurt your foe more than you intended
+        • You cause serious collateral damage
+      partial: |-
+        On a 7–9, the fight's over. They're done. Choose two:
+        • You take a powerful blow in turn
+        • You hurt your foe more than you intended
+        • You cause serious collateral damage
+      miss: On a 6-, be prepared for the worst...
+
+  - id: persuade-with-best-interest
+    name: Persuade with Best Interests
+    aliases: [persuade, pwbi]
+    category: adult
+    text: When you *persuade someone with their best interests*, roll + Superior.
+    roll: superior
+    outcomes:
+      hit: |-
+        If they’re an *NPC*, on a 10+, they buy it and act accordingly.
+        If they’re a *PC*, on a 10+, they can mark potential or shift their own Labels if they do what you want. Take Influence over them as well.
+      partial: |-
+        If they’re an *NPC*, on a 7–9, they need concrete assurance right now.
+        If they’re a *PC*, on a 7–9, they can mark potential or shift their own Labels if they do what you want.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: empathize
+    name: Empathize
+    category: adult
+    text: When you openly *empathize with someone*, roll + Mundane.
+    roll: mundane
+    outcomes:
+      hit: On a 10+, they must reveal a vulnerability or mark a condition. Take Influence over them as well.
+      partial: On a 7–9, they must reveal a vulnerability or mark a condition.
+      miss: On a 6-, be prepared for the worst...
+
+  - id: stand-up-for-something
+    name: Stand Up for Something
+    aliases: [stand, standup, standupforsomething, sufs]
+    category: adult
+    text: When you *stand up for something*, roll + Savior.
+    roll: savior
+    outcomes:
+      hit: |-
+        On a 10+, choose two:
+        • Listeners can’t keep doing what they’re doing
+        • Listeners can’t flee without addressing you
+        • Listeners can’t attack you without losing status or position
+      partial: |-
+        On a 7–9, choose one:
+        • Listeners can’t keep doing what they’re doing
+        • Listeners can’t flee without addressing you
+        • Listeners can’t attack you without losing status or position
+      miss: On a 6-, be prepared for the worst...
+
+  - id: conditions
+    name: Conditions
+    aliases: [con]
+    category: rules
+    text: |-
+      Mark conditions with /mark and clear them with /clear. Each marked condition gives -2 to its moves (the bot applies this for you), and Take a Powerful Blow rolls + the number of conditions marked.
+      • Afraid: -2 to directly engage a threat
+      • Angry: -2 to comfort or support and pierce the mask
+      • Guilty: -2 to provoke someone and assess the situation
+      • Hopeless: -2 to unleash your powers
+      • Insecure: -2 to defend and reject Influence
+
+      TO CLEAR CONDITIONS:
+      • __To clear Angry__, hurt someone or break something important.
+      • __To clear Afraid__, run from something difficult.
+      • __To clear Guilty__, make a sacrifice to absolve your guilt.
+      • __To clear Hopeless__, fling yourself into easy relief.
+      • __To clear Insecure__, take foolhardy action without talking to your team.
+
+  - id: team
+    name: Team Pool
+    category: rules
+    text: |-
+      Team is a pool shared by the whole table (including the GM), tracked with /stat. The GM sets it at the start of a fight or crisis, and anyone can add to it or spend a Team point when the moves say so.
+      EXAMPLE: /stat set team 2 sets the pool to 2; /stat shift team -1 spends one Team.
