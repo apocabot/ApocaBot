@@ -1,4 +1,4 @@
-import { env } from 'cloudflare:test';
+import { createExecutionContext, env } from 'cloudflare:test';
 import { InteractionResponseType, InteractionType, MessageFlags } from 'discord-api-types/v10';
 import { beforeAll, describe, expect, it } from 'vitest';
 import worker from '../src/index.js';
@@ -48,7 +48,8 @@ function rollInteraction(dice?: string) {
   };
 }
 
-const call = (request: Request) => worker.fetch(request as Parameters<typeof worker.fetch>[0], testEnv);
+const call = (request: Request) =>
+  worker.fetch(request as Parameters<typeof worker.fetch>[0], testEnv, createExecutionContext());
 
 describe('interactions endpoint', () => {
   it('answers PING with PONG', async () => {
@@ -72,6 +73,7 @@ describe('interactions endpoint', () => {
     const res = await worker.fetch(
       (await signedRequest({ type: InteractionType.Ping })) as Parameters<typeof worker.fetch>[0],
       noKey,
+      createExecutionContext(),
     );
     expect(res.status).toBe(401);
   });

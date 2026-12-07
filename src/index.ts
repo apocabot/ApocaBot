@@ -9,12 +9,13 @@ import {
 import { commandsByName } from './commands/index.js';
 import { parseCustomId } from './discord/components.js';
 import { ephemeral } from './discord/util.js';
+import { noEffects, workerEffects, type Effects } from './discord/followup.js';
 import { verifyDiscordRequest } from './discord/verify.js';
 import { requireBindings, type AppEnv } from './env.js';
 import { UserError } from './errors.js';
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (request.method === 'GET' && pathname === '/') return new Response('ApocaBot is running.\n');
     if (request.method !== 'POST' || pathname !== '/interactions') return new Response('Not found\n', { status: 404 });
@@ -23,11 +24,15 @@ export default {
     if (body === null) return new Response('Invalid request signature\n', { status: 401 });
 
     const interaction = JSON.parse(body) as APIInteraction;
-    return Response.json(await handleInteraction(interaction, requireBindings(env)));
+    return Response.json(await handleInteraction(interaction, requireBindings(env), workerEffects(interaction, ctx)));
   },
 } satisfies ExportedHandler<Env>;
 
-export async function handleInteraction(interaction: APIInteraction, env: AppEnv): Promise<APIInteractionResponse> {
+export async function handleInteraction(
+  interaction: APIInteraction,
+  env: AppEnv,
+  effects: Effects = noEffects,
+): Promise<APIInteractionResponse> {
   switch (interaction.type) {
     case InteractionType.Ping:
       return { type: InteractionResponseType.Pong };
@@ -61,10 +66,10 @@ export async function handleInteraction(interaction: APIInteraction, env: AppEnv
       const command = commandsByName.get(name);
       const label = `${name}:${action}`;
       if (interaction.type === InteractionType.MessageComponent && command?.button) {
-        return guard(label, () => command.button!({ interaction, env, action, payload }));
+        return guard(label, () => command.button!({ interaction, env, action, payload, effects }));
       }
       if (interaction.type === InteractionType.ModalSubmit && command?.modal) {
-        return guard(label, () => command.modal!({ interaction, env, action, payload }));
+        return guard(label, () => command.modal!({ interaction, env, action, payload, effects }));
       }
       return ephemeral('That button or form is no longer supported.');
     }

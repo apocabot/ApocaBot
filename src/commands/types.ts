@@ -7,6 +7,7 @@ import type {
   APIModalSubmitInteraction,
   RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from 'discord-api-types/v10';
+import type { Effects } from '../discord/followup.js';
 import type { AppEnv } from '../env.js';
 
 export interface CommandContext {
@@ -25,6 +26,8 @@ export interface ComponentContext<I> {
   env: AppEnv;
   action: string;
   payload: string;
+  /** Follow-up messages, e.g. a roll posted while the sheet updates in place. */
+  effects: Effects;
 }
 
 type Response = APIInteractionResponse | Promise<APIInteractionResponse>;
@@ -35,7 +38,7 @@ export interface Command {
   execute(ctx: CommandContext): Response;
   /** Suggestions for options declared with `autocomplete: true`. At most 25. */
   autocomplete?(ctx: AutocompleteContext): Promise<APIApplicationCommandOptionChoice[]>;
-  /** Button clicks on messages this command sent. */
+  /** Button clicks and select menu choices on messages this command sent. */
   button?(ctx: ComponentContext<APIMessageComponentInteraction>): Response;
   /** Submissions of modals this command opened. */
   modal?(ctx: ComponentContext<APIModalSubmitInteraction>): Response;

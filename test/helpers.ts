@@ -85,13 +85,45 @@ export async function autocomplete(
   return res.data.choices;
 }
 
-/** The visible text of a response: embed title/description or plain content. */
+/**
+ * The visible text of a response: embed title/description, plain content, or the text displays
+ * of a Components V2 message (with "## " and "-# " heading marks removed).
+ */
 export function textOf(res: any): string {
   const e = res.data.embeds?.[0];
-  return e ? [e.author?.name, e.title, e.description].filter(Boolean).join('\n') : res.data.content;
+  if (e) return [e.author?.name, e.title, e.description].filter(Boolean).join('\n');
+  if (res.data.components && res.data.flags & 32768) {
+    const texts: string[] = [];
+    const visit = (c: any) => {
+      if (c.type === 10) texts.push(c.content);
+      c.components?.forEach(visit);
+    };
+    res.data.components.forEach(visit);
+    return texts.join('\n').replace(/^(#+|-#) /gm, '');
+  }
+  return res.data.content;
 }
 
-export const isPrivate = (res: any) => res.data.flags === 64;
+/** Every component in a Components V2 message, flattened (for finding buttons and selects). */
+export function componentsOf(res: any): any[] {
+  const out: any[] = [];
+  const visit = (c: any) => {
+    out.push(c);
+    c.components?.forEach(visit);
+    if (c.accessory) visit(c.accessory);
+  };
+  res.data.components?.forEach(visit);
+  return out;
+}
+
+/** Follow-up messages sent since the last call (rolls posted from a sheet). */
+const sentFollowUps: any[] = [];
+export function takeFollowUps(): any[] {
+  return sentFollowUps.splice(0);
+}
+const effects = { followUp: (data: unknown) => void sentFollowUps.push(data) };
+
+export const isPrivate = (res: any) => ((res.data.flags ?? 0) & 64) === 64;
 
 /** Click a button with the given custom_id. */
 export async function click(who: Who, customId: string): Promise<any> {
@@ -101,7 +133,18 @@ export async function click(who: Who, customId: string): Promise<any> {
     data: { component_type: 2, custom_id: customId },
     message: { id: 'm1' },
   };
-  return handleInteraction(interaction as any, appEnv());
+  return handleInteraction(interaction as any, appEnv(), effects);
+}
+
+/** Choose `values` in the select menu with the given custom_id. */
+export async function choose(who: Who, customId: string, values: string[]): Promise<any> {
+  const interaction = {
+    ...base(who),
+    type: InteractionType.MessageComponent,
+    data: { component_type: 3, custom_id: customId, values },
+    message: { id: 'm1' },
+  };
+  return handleInteraction(interaction as any, appEnv(), effects);
 }
 
 /** Submit a modal as Discord sends it: Label components wrapping text inputs. */
@@ -117,7 +160,7 @@ export async function submit(who: Who, customId: string, values: Record<string, 
       })),
     },
   };
-  return handleInteraction(interaction as any, appEnv());
+  return handleInteraction(interaction as any, appEnv(), effects);
 }
 
 /** The custom_id of the first button on a response, if any. */

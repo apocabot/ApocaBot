@@ -390,6 +390,19 @@ Two approaches, possibly both:
 
 Slash commands stay either way: they're the quick path and what screen readers handle best.
 
+#### Interactive sheet (branch `sheet`)
+
+- [x] `/character show` is a Components V2 sheet, built from each game's YAML: "Roll a stat",
+      − / + for counters, tracks, clocks and shared stats, a roll button per die stat, a
+      multi-select per fixed-choice checks stat, add/clear for free-text conditions, a Basic Moves
+      menu and a Custom moves menu, Add gear / Add note / Edit sheet / Refresh
+- [x] Clicks redraw the sheet in place (UPDATE_MESSAGE) and post rolls for the table as a
+      follow-up message (`src/discord/followup.ts`); choose-a-stat moves ask for the stat in the
+      sheet; text-only moves are shown privately; only the owner can use the controls; other
+      players' sheets are read-only
+- [x] Tests for every game's layout against Discord's limits (`test/interactive-sheet.test.ts`)
+- [ ] Play-test in the dev server (Dungeon World first), then merge to `master`
+
 ## Open questions
 
 - Content licensing: v1 reproduces full move text from commercial books. Dungeon World is CC-BY;
@@ -429,3 +442,4 @@ Slash commands stay either way: they're the quick path and what screen readers h
 | 2026-12-06 | Retention: migrate every v1 channel that has a game, whatever its age (4,042 campaigns, 5,340 characters in the dry run). Empty characters and unrecoverable documents are still skipped.                                                                                                                                                                                                                                                                     |
 | 2026-12-06 | Migrated from the 2026-12-06 export without a fresh dump: the bot was disabled, so v1 data couldn't have changed since then.                                                                                                                                                                                                                                                                                                                                  |
 | 2026-12-07 | Staying on `master` (no rename to `main`). The Mongo dumps stay (Google Drive and local) for a few months in case a migration bug needs re-running; the live Atlas database and Heroku app can be deleted. Production D1 is backed up by Time Travel plus an offline export taken at cutover.                                                                                                                                                                 |
+| 2026-12-07 | Phase 7 sheet: upgrade `/character show` rather than add `/sheet`; two move menus (the game's first category, "Basic Moves", and custom moves), with `/move` for the rest; choose-a-stat moves ask for the stat inside the sheet; owner-only controls. Rolling a stat from the sheet behaves like `/roll` (no Veil spikes); moves do apply them.                                                                                                              |

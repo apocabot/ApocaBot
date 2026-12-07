@@ -40,9 +40,9 @@ export const BAND_LABELS: Record<Band, string> = {
 };
 
 /** Autocomplete values for custom moves carry this prefix; game move values are plain ids. */
-const CUSTOM = 'custom:';
+export const CUSTOM = 'custom:';
 
-interface MoveRequest {
+export interface MoveRequest {
   /** A game move id, "custom:<slug>", or whatever the player typed. */
   ref: string;
   stat?: string;
@@ -143,7 +143,7 @@ export function makeMoveCommand(rng: Rng = cryptoRng): Command {
   };
 }
 
-async function runMove(interaction: APIInteraction, env: AppEnv, rng: Rng, req: MoveRequest) {
+export async function runMove(interaction: APIInteraction, env: AppEnv, rng: Rng, req: MoveRequest) {
   const table = await requireTable(interaction, env);
   const { game } = table;
   const found = await findAny(env, table, req.ref);

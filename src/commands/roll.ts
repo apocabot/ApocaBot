@@ -54,7 +54,7 @@ export function makeRollCommand(rng: Rng = cryptoRng): Command {
   };
 }
 
-async function runRoll(interaction: APIInteraction, env: AppEnv, rng: Rng, input: string) {
+export async function runRoll(interaction: APIInteraction, env: AppEnv, rng: Rng, input: string) {
   let terms: Term[];
   try {
     terms = withDefaultDice(parseRoll(input));
