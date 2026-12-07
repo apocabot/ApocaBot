@@ -310,14 +310,15 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
   }
 
   // Gear and notes
+  // Always shown, so the moves end with a divider and it's clear where gear and notes go.
+  const list = (items: Item[], more: string, none: string) =>
+    items.length ? clip(renderItems(items), MAX_LIST_TEXT, more) : `*${none}*`;
   const lists = [
-    gear.length ? `**Gear**\n${clip(renderItems(gear), MAX_LIST_TEXT, '/gear list')}` : '',
-    options.showNotes && notes.length ? `**Notes**\n${clip(renderItems(notes), MAX_LIST_TEXT, '/notes list')}` : '',
+    `**Gear**\n${list(gear, '/gear list', 'No gear')}`,
+    options.showNotes ? `**Notes**\n${list(notes, '/notes list', 'No notes (only you see them)')}` : '',
   ].filter(Boolean);
-  if (lists.length) {
-    out.push(separator());
-    out.push(text(lists.join('\n\n')));
-  }
+  out.push(separator());
+  out.push(text(lists.join('\n\n')));
 
   if (options.interactive) out.push(row(...bottom, button('Edit sheet', id('edit')), button('Refresh', id('sheet'))));
   return out;
@@ -335,9 +336,11 @@ function movePanel(
   const move = custom ? undefined : game.moves.find((m) => m.id === ref);
   if (!custom && !move) return [];
   const name = (custom ?? move)!.name;
-  const shown = text(`### ${name}\n${clip((custom ?? move)!.text, MAX_MOVE_TEXT, '/move')}`);
+  const body = `### ${name}\n${clip((custom ?? move)!.text, MAX_MOVE_TEXT, '/move')}`;
+  // A menu that rolls when you choose needs saying: it looks like a step that's still to come.
+  const shown = (hint?: string) => text(hint ? `${body}\n-# ${hint}` : body);
   const close = button('Close', id('close'));
-  if (!move?.roll && !custom?.roll) return [shown, row(close)];
+  if (!move?.roll && !custom?.roll) return [shown(), row(close)];
 
   // Bonus buttons change the bonus carried in the Roll control's id (nothing is stored).
   const b = String(bonus);
@@ -349,11 +352,11 @@ function movePanel(
   if (move && (move.roll === 'choose' || (typeof move.roll === 'object' && 'choose' in move.roll))) {
     const stats = choosableStats(game, move).slice(0, MAX_OPTIONS);
     return [
-      shown,
+      shown('To roll, choose the stat in the menu below.'),
       row(
         select(
           id('roll', ref, b),
-          `Roll ${name} with…${withBonus}`,
+          `Choose a stat to roll with…${withBonus}`,
           stats.map((s) => ({ label: `+${s.label}`, value: s.id })),
         ),
       ),
@@ -366,18 +369,18 @@ function movePanel(
   const people = relation ? rollableWith(relation, data.character.features.relations?.[relation.id]) : [];
   if (relation && people.length) {
     return [
-      shown,
+      shown(`To roll, choose who in the menu below (it adds your ${relation.label} with them).`),
       row(
         select(
           id('rollw', ref, b),
-          `Roll ${name} with…${withBonus}`,
+          `Choose who to roll with…${withBonus}`,
           people.map((e) => ({ label: `${e.name} (${relation.label} ${signed(e.value)})`, value: e.name })),
         ),
       ),
       row(button(`Roll (no ${relation.label})`, id('roll', ref, b)), ...bonusButtons, close),
     ];
   }
-  return [shown, row(button(`${how}${withBonus}`, id('roll', ref, b), ButtonStyle.Primary), ...bonusButtons, close)];
+  return [shown(), row(button(`${how}${withBonus}`, id('roll', ref, b), ButtonStyle.Primary), ...bonusButtons, close)];
 }
 
 /** "**Hx:** Lucky +2, Bob -1" lines for the game's relations that have entries. */
@@ -1179,7 +1182,7 @@ function shownDefaults(interaction: APIMessageComponentInteraction): string[] | 
 const MAX_COMPONENTS = 40;
 /**
  * A busy sheet (Urban Shadows with a choose-a-stat move open) can go over the component limit by a
- * little: drop dividers, from the bottom up, until it fits. Throws if that isn't enough.
+ * little: drop dividers, from the top down, until it fits. Throws if that isn't enough.
  */
 function fitComponents(components: APIComponentInContainer[]): APIComponentInContainer[] {
   const count = (list: APIComponentInContainer[]) =>
@@ -1193,8 +1196,10 @@ function fitComponents(components: APIComponentInContainer[]): APIComponentInCon
       0,
     );
   const out = [...components];
-  for (let i = out.length - 1; count(out) > MAX_COMPONENTS && i >= 0; i--) {
+  // From the top: the divider above gear and notes is the one that ends the moves.
+  for (let i = 0; count(out) > MAX_COMPONENTS && i < out.length; ) {
     if (out[i]!.type === ComponentType.Separator) out.splice(i, 1);
+    else i++;
   }
   if (count(out) > MAX_COMPONENTS) throw new Error(`a sheet has ${count(out)} components (at most ${MAX_COMPONENTS})`);
   return out;

@@ -281,11 +281,11 @@ describe('the interactive sheet', () => {
     const form = await click(who, control(sheet, /^Hx ±$/));
     await submit(who, form.data.custom_id, { who: 'Lucky', amount: '+2' });
     const opened = await choose(who, control(sheet, /^Basic Moves/), ['help-or-interfere']);
-    const menu = componentsOf(opened).find((c) => /^Roll Help or Interfere with/.test(c.placeholder ?? ''));
+    const menu = componentsOf(opened).find((c) => /^Choose who to roll with/.test(c.placeholder ?? ''));
     expect(menu.options).toEqual([{ label: 'Lucky (Hx +2)', value: 'Lucky' }]);
     const plus = await click(who, control(opened, /^Bonus \+1$/));
     takeFollowUps();
-    await choose(who, control(plus, /^Roll Help or Interfere with/), ['Lucky']);
+    await choose(who, control(plus, /^Choose who to roll with/), ['Lucky']);
     expect(takeFollowUps()[0].embeds[0].description).toMatch(
       /\+ 1 \+ Hx with Lucky \(2\) = |Hx with Lucky \(2\) \+ 1 = /,
     );
@@ -329,7 +329,7 @@ describe('the interactive sheet', () => {
     // Leverage opens with its "with…" menu once there's Giri to roll with.
     await run(who, 'giri', 'add', { name: 'Kenji', amount: 2 });
     const opened = await choose(who, control(saved, /^Your moves/), ['leverage']);
-    expect(componentsOf(opened).find((c) => /^Roll Leverage with/.test(c.placeholder ?? '')).options).toEqual([
+    expect(componentsOf(opened).find((c) => /^Choose who to roll with/.test(c.placeholder ?? '')).options).toEqual([
       { label: 'Kenji (Giri +2)', value: 'Kenji' },
     ]);
 
@@ -360,7 +360,7 @@ describe('the interactive sheet', () => {
     // Choose-a-stat moves carry it in their stat menu.
     const defy = await choose(who, control(sheet, /^Basic Moves/), ['defy-danger']);
     const minus = await click(who, control(defy, /^Bonus −1$/));
-    await choose(who, control(minus, /^Roll Defy Danger with/), ['dex']);
+    await choose(who, control(minus, /^Choose a stat to roll with/), ['dex']);
     expect(takeFollowUps()[0].embeds[0].description).toMatch(/DEX \(1\) − 1 = /);
   });
 
@@ -492,7 +492,7 @@ describe('the interactive sheet', () => {
     expect(asking.type).toBe(UPDATE);
     expect(takeFollowUps()).toHaveLength(0);
     expect(componentsOf(asking).some((c) => c.label === 'Close')).toBe(true);
-    await choose(who, control(asking, /^Roll Defy Danger with/), ['dex']);
+    await choose(who, control(asking, /^Choose a stat to roll with/), ['dex']);
     expect(takeFollowUps()[0].embeds[0].description).toMatch(/DEX \(1\)/);
   });
 
@@ -547,7 +547,7 @@ describe('the interactive sheet', () => {
     const who = await tableWithCharacter('the-veil');
     const sheet = await run(who, 'character', 'show');
     const opened = await choose(who, control(sheet, /^Basic Moves/), ['risk']);
-    const rolled = await choose(who, control(opened, /^Roll Risk with/), ['mad']);
+    const rolled = await choose(who, control(opened, /^Choose a stat to roll with/), ['mad']);
     expect(textOf(rolled)).toMatch(/\*\*Mad\*\* 0 •/);
   });
 
