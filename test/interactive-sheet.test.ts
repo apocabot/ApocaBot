@@ -149,6 +149,23 @@ describe('the interactive sheet', () => {
     expect(textOf(await click({ ...who, user: 'u2' }, undoId))).toContain("This is **Bramble**'s sheet");
   });
 
+  it('changes rolled stats from a menu: shift with a sign, set with =', async () => {
+    const who = await tableWithCharacter('masks');
+    const sheet = await run(who, 'character', 'show');
+    takeFollowUps();
+    const form = await choose(who, control(sheet, /^Change a stat/), ['danger']);
+    expect(form.type).toBe(MODAL);
+    expect(form.data.title).toBe('Change Danger (now 0)');
+    expect(form.data.components[1].component.placeholder).toBe("e.g. shifted by someone's Influence");
+    expect(textOf(await submit(who, form.data.custom_id, { amount: '+1' }))).toMatch(/\*\*Danger\*\* \+1/);
+    expect(takeFollowUps()[0].embeds[0].description).toMatch(/Danger:\*\* \+?0 → \+1/);
+    expect(textOf(await submit(who, form.data.custom_id, { amount: '=-2' }))).toMatch(/\*\*Danger\*\* -2/);
+    // Labels stop at -2 and +3.
+    expect(textOf(await submit(who, form.data.custom_id, { amount: '-1' }))).toMatch(/\*\*Danger\*\* -2/);
+    const menu = componentsOf(await run(who, 'character', 'show')).find((c) => c.placeholder === 'Change a stat…');
+    expect(menu.options[0].label).toBe('Danger (now -2)');
+  });
+
   it('rolls a stat or a move for the table and redraws the sheet', async () => {
     const { who, sheet } = await dwSheet();
     takeFollowUps();

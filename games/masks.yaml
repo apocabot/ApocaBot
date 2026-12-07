@@ -7,6 +7,7 @@ credits: Masks - A New Generation by Brendan Conway, published by Magpie Games.
 on_miss: { mark: potential, label: Potential on a miss }
 stats:
   - id: danger
+    change_hint: shifted by someone's Influence
     label: Danger
     aliases: [dan]
     type: modifier
@@ -14,6 +15,7 @@ stats:
     max: 3
     cap_note: Labels can't go above +3 or below -2. Instead, mark a condition (GM's choice).
   - id: freak
+    change_hint: shifted by someone's Influence
     label: Freak
     aliases: [fre]
     type: modifier
@@ -21,6 +23,7 @@ stats:
     max: 3
     cap_note: Labels can't go above +3 or below -2. Instead, mark a condition (GM's choice).
   - id: savior
+    change_hint: shifted by someone's Influence
     label: Savior
     aliases: [sav]
     type: modifier
@@ -28,6 +31,7 @@ stats:
     max: 3
     cap_note: Labels can't go above +3 or below -2. Instead, mark a condition (GM's choice).
   - id: superior
+    change_hint: shifted by someone's Influence
     label: Superior
     aliases: [sup]
     type: modifier
@@ -35,6 +39,7 @@ stats:
     max: 3
     cap_note: Labels can't go above +3 or below -2. Instead, mark a condition (GM's choice).
   - id: mundane
+    change_hint: shifted by someone's Influence
     label: Mundane
     aliases: [mun]
     type: modifier

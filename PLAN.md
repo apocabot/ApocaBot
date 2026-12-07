@@ -407,6 +407,7 @@ Slash commands stay either way: they're the quick path and what screen readers h
       aren't posted); choosing a move opens it in the sheet with Roll / a stat menu and Close,
       so choosing never rolls; `/move`'s button is now "Roll again"
 - [x] Per-stat example notes in the Change form (`change_hint` in the game YAML)
+- [x] "Change a stat…" menu for rolled stats (Masks Labels shift in play): `+1`/`-1` shift, `=2`/`=-1` set
 - [x] Tests for every game's layout against Discord's limits (`test/interactive-sheet.test.ts`)
 - [ ] Play-test in the dev server (Dungeon World first), then merge to `master`
 

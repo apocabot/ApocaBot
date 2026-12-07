@@ -164,6 +164,17 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
             mods.slice(0, MAX_OPTIONS).map((s) => ({ label: `+${s.label}`, value: s.id })),
           ),
         ),
+        // Rolled stats change less often (Dungeon World level-ups), but Masks Labels shift in play.
+        row(
+          select(
+            id('chgmod'),
+            'Change a stat…',
+            mods.slice(0, MAX_OPTIONS).map((s) => ({
+              label: `${s.label} (now ${formatStat(game, s, character.stats)})`,
+              value: s.id,
+            })),
+          ),
+        ),
       );
     }
 
@@ -421,16 +432,21 @@ export async function sheetComponent(
       return update(click);
     }
 
+    case 'chgmod': // "Change a stat…": the same form, for a rolled stat
     case 'chg': {
-      const { stat, scope, current } = await numberStat(click, a1, a2);
+      const [where, statId] = action === 'chgmod' ? ['c', values[0] ?? ''] : [a1, a2];
+      const { stat, scope, current } = await numberStat(click, where, statId);
       return modal(
-        customId(NAME, 'chg', [click.owner, a1, a2].join('|')),
+        customId(NAME, 'chg', [click.owner, where, statId].join('|')),
         `Change ${stat.label} (now ${formatStat(scope, stat, current)})`,
         [
           {
             id: 'amount',
             label: 'Amount',
-            description: 'Add or subtract with a sign (-3, +1), or a plain number to set it (12).',
+            description:
+              stat.type === 'modifier'
+                ? 'Shift it with a sign (+1, -1), or set it with = (=2, =-1).'
+                : 'Add or subtract with a sign (-3, +1), or a plain number to set it (12).',
             required: true,
             maxLength: 10,
           },
@@ -579,12 +595,12 @@ export async function sheetAfterEdit(
 
 // --- Changing numbers --------------------------------------------------------------------------
 
-/** A number stat on the character ("c") or shared by the table ("s"), with its current values. */
+/** A number stat on the character ("c") or shared by the table ("s"), with its current values. Dice and checks aren't numbers. */
 async function numberStat(click: Click, where: string, statId: string) {
   const { game, campaign } = click.table;
   const scope: Scope = where === 's' ? campaignScope(game) : game;
   const stat = scope.stats.find((s) => s.id === statId);
-  if (!stat || !(stat.type === 'counter' || stat.type === 'track' || stat.type === 'clock')) {
+  if (!stat || stat.type === 'die' || stat.type === 'checks') {
     throw new UserError(`${game.name} has no \`${statId}\` to change.`);
   }
   const current =
@@ -600,14 +616,17 @@ async function changeNumber(click: Click): Promise<APIInteractionResponse> {
   const { campaign } = click.table;
   const { stat, scope } = await numberStat(click, where, statId);
   const form = modalValues((click.interaction as APIModalSubmitInteraction).data);
-  const amount = (form.get('amount') ?? '').replace(/\s+/g, '');
+  const typed = (form.get('amount') ?? '').replace(/\s+/g, '');
+  // "=-1" sets (the only way to set a negative value); "+1"/"-1" shift; "12" sets.
+  const amount = typed.startsWith('=') ? typed.slice(1) : typed;
+  const setting = typed.startsWith('=') || !/^[+-]/.test(typed);
   const note = (form.get('note') ?? '').trim().slice(0, 100);
   if (!/^[+-]?\d{1,6}$/.test(amount)) {
-    throw new UserError(`Write an amount like \`-3\` or \`+1\`, or a number like \`12\` to set ${stat.label}.`);
+    throw new UserError(`Write an amount like \`-3\` or \`+1\`, or \`=12\` (or just \`12\`) to set ${stat.label}.`);
   }
   const assignment = [{ token: stat.id, value: amount }];
   const apply = (values: StatValues) =>
-    /^[+-]/.test(amount) ? applyShift(scope, values, assignment) : applySet(scope, values, assignment);
+    setting ? applySet(scope, values, assignment) : applyShift(scope, values, assignment);
 
   let change: Change;
   let before: StatValues;
