@@ -451,8 +451,8 @@ Slash commands stay either way: they're the quick path and what screen readers h
       conditions)
 - [ ] Later: pinned sheets that update themselves after slash-command changes (needs the bot
       token in the Worker and a table of posted sheets)
-- [x] Play-test in the dev server (Dungeon World first), then merge to `master` (merged 2026-12-07;
-      not yet deployed to production)
+- [x] Play-test in the dev server (Dungeon World first), then merge to `master` (merged and deployed
+      to production 2026-12-07)
 
 #### Going back to earlier campaigns (branch `game-load`)
 
@@ -464,8 +464,7 @@ Slash commands stay either way: they're the quick path and what screen readers h
       last played here), plus campaigns in the server that no channel plays and that were left
       before the history existed. Buttons and the menu carry the campaign the channel played when
       they were shown, so a stale one does nothing
-- [ ] Production: `npx wrangler d1 migrations apply DB --remote --env production` before deploying,
-      then `npm run register:prod` (new subcommand)
+- [x] Production: migration 0004 applied, Worker deployed and commands registered (2026-12-07)
 
 ## Open questions
 
