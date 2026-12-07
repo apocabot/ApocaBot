@@ -354,7 +354,7 @@ A review of all v2 code found 10 issues; all fixed, each with a test in `test/ed
 - [x] Set the production secret: `npx wrangler secret put DISCORD_PUBLIC_KEY --env production`
 - [x] `npm run register:prod` (reads `.prod.vars`; refuses any app but 723981824455344180, and
       the dev scripts refuse that app)
-- [ ] Set the production app's Interactions Endpoint URL to
+- [x] Set the production app's Interactions Endpoint URL to
       `https://apocabot.apocabot-dev.workers.dev/interactions`; register global commands
 - [ ] Turn off the Message Content intent request in the Developer Portal
 - [ ] Write the README: what the bot does, the commands, and how to self-host (closes #18)
