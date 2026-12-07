@@ -12,9 +12,17 @@ stats:
   - { id: wis, label: WIS, type: modifier }
   - { id: cha, label: CHA, type: modifier }
   - { id: dam, label: Damage, type: die, choices: [d4, d6, d8, d10, d12] }
-  - { id: hp, label: HP, type: counter, min: 0 }
-  - { id: lvl, label: Level, type: counter, default: 1, min: 1 }
-  - { id: xp, label: XP, type: track, max: { stat: lvl, plus: 7 }, full_note: Level up!, can_exceed: true }
+  - { id: hp, label: HP, type: counter, min: 0, change_hint: orc axe }
+  - { id: lvl, label: Level, type: counter, default: 1, min: 1, change_hint: leveled up }
+  - {
+      id: xp,
+      label: XP,
+      type: track,
+      max: { stat: lvl, plus: 7 },
+      full_note: Level up!,
+      can_exceed: true,
+      change_hint: missed a roll,
+    }
 categories:
   - { id: basic, name: Basic Moves }
   - { id: special, name: Special Moves }

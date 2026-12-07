@@ -52,9 +52,17 @@ stats:
       - { id: hopeless, label: Hopeless, affects: { moves: [unleash-your-powers], by: -2 } }
       - { id: insecure, label: Insecure, affects: { moves: [defend, reject-someones-influence], by: -2 } }
     full_note: "All five conditions marked: you're taken out, lose consciousness or flee. You may clear one condition."
-  - { id: potential, label: Potential, aliases: [pot], type: track, max: 5, full_note: Advance! }
+  - {
+      id: potential,
+      label: Potential,
+      aliases: [pot],
+      type: track,
+      max: 5,
+      full_note: Advance!,
+      change_hint: missed a roll,
+    }
 campaign_stats:
-  - { id: team, label: Team, type: counter, min: 0 }
+  - { id: team, label: Team, type: counter, min: 0, change_hint: spent to help a teammate }
 relations:
   - id: influence
     label: Influence

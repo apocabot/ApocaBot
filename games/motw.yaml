@@ -10,9 +10,17 @@ stats:
   - { id: sharp, label: SHARP, type: modifier }
   - { id: tough, label: TOUGH, type: modifier }
   - { id: weird, label: WEIRD, type: modifier }
-  - { id: luck, label: Luck spent, type: track, max: 7, notes: { 7: Doomed! } }
-  - { id: harm, label: Harm, type: track, max: 7, can_exceed: true, notes: { 4: Unstable!, 7: Dying!, 8: Dead } }
-  - { id: exp, label: EXP, type: track, max: 5, full_note: Level up! }
+  - { id: luck, label: Luck spent, type: track, max: 7, notes: { 7: Doomed! }, change_hint: spent to avoid harm }
+  - {
+      id: harm,
+      label: Harm,
+      type: track,
+      max: 7,
+      can_exceed: true,
+      notes: { 4: Unstable!, 7: Dying!, 8: Dead },
+      change_hint: werewolf claws,
+    }
+  - { id: exp, label: EXP, type: track, max: 5, full_note: Level up!, change_hint: missed a roll }
 categories:
   - { id: basic, name: Basic Moves }
   - { id: alternate-weird, name: Alternate Weird Moves }

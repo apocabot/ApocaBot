@@ -437,7 +437,8 @@ export async function sheetComponent(
           {
             id: 'note',
             label: 'Note (optional)',
-            description: 'Shown with the change, e.g. "orc axe".',
+            description: 'Shown with the change.',
+            ...(stat.change_hint ? { placeholder: `e.g. ${stat.change_hint}` } : {}),
             maxLength: 100,
           },
         ],

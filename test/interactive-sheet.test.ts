@@ -118,6 +118,7 @@ describe('the interactive sheet', () => {
     const form = await click(who, control(sheet, /^HP ±$/));
     expect(form.type).toBe(MODAL);
     expect(form.data.title).toBe('Change HP (now 10)');
+    expect(form.data.components[1].component.placeholder).toBe('e.g. orc axe');
     takeFollowUps();
 
     const hit = await submit(who, form.data.custom_id, { amount: '-3', note: 'orc axe' });

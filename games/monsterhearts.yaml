@@ -10,8 +10,8 @@ stats:
   - { id: cold, label: Cold, type: modifier }
   - { id: volatile, label: Volatile, aliases: [vol], type: modifier }
   - { id: dark, label: Dark, type: modifier }
-  - { id: harm, label: Harm, type: track, max: 4 }
-  - { id: exp, label: Experience, aliases: [xp], type: track, max: 5, full_note: Advance! }
+  - { id: harm, label: Harm, type: track, max: 4, change_hint: got into a fight }
+  - { id: exp, label: Experience, aliases: [xp], type: track, max: 5, full_note: Advance!, change_hint: missed a roll }
   - { id: conditions, label: Conditions, aliases: [cond], type: checks }
 relations:
   - id: strings

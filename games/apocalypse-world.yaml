@@ -10,8 +10,9 @@ stats:
   - { id: hot, label: HOT, type: modifier }
   - { id: sharp, label: SHARP, type: modifier }
   - { id: weird, label: WEIRD, type: modifier }
-  - { id: exp, label: EXP, type: track, max: 5, full_note: Improve! }
+  - { id: exp, label: EXP, type: track, max: 5, full_note: Improve!, change_hint: rolled a highlighted stat }
   - id: harm
+    change_hint: shotgun blast
     label: Harm
     type: clock
     labels:

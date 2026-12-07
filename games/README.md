@@ -60,6 +60,9 @@ If a line contains `: ` (colon and space) or starts with a special character suc
 | `die`      | A die size (damage die)                                                |
 | `checks`   | Boxes to mark (conditions, faction marks), or free-text conditions     |
 
+Numbers that change in play (counters, tracks, clocks) can have a `change_hint`: a short example
+note shown in the sheet's Change form, like `change_hint: orc axe` for HP.
+
 Stats in `campaign_stats` are shared by the whole table (Masks Team). Relationships with other
 characters (Hx, Strings, Debts...) go under `relations`, and random tables live in
 `games/generators/`.

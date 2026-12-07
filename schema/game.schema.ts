@@ -23,6 +23,8 @@ const statBase = {
   label: text,
   /** Other words players may type for this stat, e.g. v1's short names ("mort" for Mortality). */
   aliases: z.array(z.string().trim().toLowerCase()).default([]),
+  /** Example note for the sheet's Change form, e.g. "orc axe" for HP. */
+  change_hint: z.string().trim().min(1).max(80).optional(),
 };
 
 const numeric = {

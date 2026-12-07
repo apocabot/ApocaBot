@@ -14,6 +14,7 @@ stats:
   - { id: power, label: Power, type: modifier, group: faction }
   - { id: wild, label: Wild, type: modifier, group: faction }
   - id: harm
+    change_hint: vampire bite
     label: Harm
     type: track
     max: 5
@@ -26,6 +27,7 @@ stats:
       type: track,
       max: 5,
       full_note: Unlock a corruption advance and clear your corruption track.,
+      change_hint: used a corruption move,
     }
   - id: marks
     label: Faction marks

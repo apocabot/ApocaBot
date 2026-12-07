@@ -14,14 +14,15 @@ stats:
   - { id: scared, label: Scared, type: modifier, group: state }
   - { id: powerful, label: Powerful, aliases: [power], type: modifier, group: state }
   - id: harm
+    change_hint: drone strike
     label: Harm
     type: track
     max: 5
     can_exceed: true
     notes: { 1: Light wound, 2: Moderate wound, 4: Critical wound!, 6: You are dead! }
-  - { id: xp, label: XP, type: track, max: 5, full_note: Advance! }
+  - { id: xp, label: XP, type: track, max: 5, full_note: Advance!, change_hint: end of session }
 campaign_stats:
-  - { id: prep, label: Prep, type: counter, min: 0 }
+  - { id: prep, label: Prep, type: counter, min: 0, change_hint: spent on gear }
 relations:
   - id: giri
     label: Giri

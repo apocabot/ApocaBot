@@ -11,9 +11,18 @@ stats:
   - { id: mind, label: Mind, type: modifier }
   - { id: style, label: Style, type: modifier }
   - { id: synth, label: Synth, type: modifier }
-  - { id: cred, label: Cred, type: counter, default: 5, min: 0 }
-  - { id: exp, label: Experience, aliases: [xp], type: track, max: 10, full_note: Advance! }
+  - { id: cred, label: Cred, type: counter, default: 5, min: 0, change_hint: paid the fixer }
+  - {
+      id: exp,
+      label: Experience,
+      aliases: [xp],
+      type: track,
+      max: 10,
+      full_note: Advance!,
+      change_hint: end of the mission,
+    }
   - id: harm
+    change_hint: corp security
     label: Harm
     type: clock
     labels:
