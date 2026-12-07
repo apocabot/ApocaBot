@@ -39,15 +39,15 @@ If a line contains `: ` (colon and space) or starts with a special character suc
 
 ## How moves roll
 
-| `roll:`            | Meaning                                                      |
-| ------------------ | ------------------------------------------------------------ |
-| _(none)_           | A text-only move                                             |
-| `str`              | 2d6 + that stat                                              |
-| `choose`           | 2d6 + a stat the player picks                                |
-| `{ choose: group }` | 2d6 + a stat the player picks from stats with that `group` |
-| `{ count: conditions }` | 2d6 + the number of boxes marked on a checks stat |
-| `plain`            | 2d6 + an optional bonus only                                 |
-| `{ dice: dam }`    | A dice expression (a die stat, `1d6`, ...) with no outcomes  |
+| `roll:`                 | Meaning                                                     |
+| ----------------------- | ----------------------------------------------------------- |
+| _(none)_                | A text-only move                                            |
+| `str`                   | 2d6 + that stat                                             |
+| `choose`                | 2d6 + a stat the player picks                               |
+| `{ choose: group }`     | 2d6 + a stat the player picks from stats with that `group`  |
+| `{ count: conditions }` | 2d6 + the number of boxes marked on a checks stat           |
+| `plain`                 | 2d6 + an optional bonus only                                |
+| `{ dice: dam }`         | A dice expression (a die stat, `1d6`, ...) with no outcomes |
 
 ## Stats at a glance
 

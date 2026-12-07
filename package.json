@@ -24,7 +24,6 @@
     "predeploy": "npm run build:games --silent",
     "preregister:dev": "npm run build:games --silent",
     "preregister:global": "npm run build:games --silent",
-    "convert": "tsx scripts/convert-legacy.ts",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:dev": "wrangler d1 migrations apply DB --remote",
     "migrate:mongo": "tsx scripts/migrate-mongo.ts",

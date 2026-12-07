@@ -1,4 +1,0 @@
-{
-  "//": "v1 code is CommonJS; this marker lets conversion scripts load it. No dependencies on purpose.",
-  "type": "commonjs"
-}

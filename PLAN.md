@@ -46,7 +46,7 @@ schema/game.schema.ts   # zod schema for game YAML
 scripts/
   build-games.ts        # YAML -> src/generated/games.ts (validated)
   register-commands.ts  # bulk-overwrite slash commands for an application
-  convert-legacy.ts     # one-off: legacy/moves/*.js -> games/*.yaml
+  convert-legacy.ts     # one-off: legacy/moves/*.js -> games/*.yaml (removed after Phase 6; in v1-final)
   migrate-mongo.ts      # one-off: Mongo dump -> D1 SQL
 src/
   index.ts              # Worker entry: verify, route
@@ -56,7 +56,7 @@ src/
   db/                   # typed queries
   generated/            # build output, not edited by hand
 migrations/             # D1 SQL migrations
-legacy/                 # v1 code, read-only reference until conversion is done
+legacy/                 # v1 code during the rebuild (removed in Phase 6; kept at tag v1-final)
 ```
 
 ### Slash command surface (draft)
@@ -360,8 +360,14 @@ A review of all v2 code found 10 issues; all fixed, each with a test in `test/ed
       request was denied, which started this rebuild)
 - [x] Write the README: what the bot does, the commands, and how to self-host (closes #18)
 - [ ] Post an announcement (Patreon and GitHub) explaining the switch from `!` to `/` commands
-- [ ] Close issues #9, #20, #21 and #22 with notes
-- [ ] Delete `legacy/` from the main branch (it stays in the `v1-final` tag); retire the old database
+      (the original author, in the days after cutover)
+- [x] Close issues #9, #18, #20, #21 and #22 with notes
+- [x] Delete `legacy/` and `scripts/convert-legacy.ts` (both stay in the `v1-final` tag); merge
+      `rebuild/v2` into `master`
+- [ ] Rename `master` to `main` (needs a repo admin: Settings → Branches). CI already runs on both.
+- [ ] Retire the old database: make the second off-Google-Drive backup first (Phase 0), then delete
+      the Atlas database and its users/IP entries, and the Heroku app and its config vars (the old
+      bot token there was already invalidated by the token reset)
 
 ### Phase 7: Enhancements (after cutover)
 

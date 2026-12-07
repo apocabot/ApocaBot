@@ -3,8 +3,8 @@
 ApocaBot is a Discord bot for Powered by the Apocalypse (PbtA) tabletop games. It handles character
 sheets, stat-aware dice rolls and move lookups for 10 games.
 
-**Status: mid-rebuild.** v1 (discord.js v12, `!` prefix commands, MongoDB, Heroku) is being replaced
-by v2 (slash commands on Cloudflare Workers and D1). [PLAN.md](PLAN.md) has the phases, the
+**Status: v2 is live.** v2 (slash commands on Cloudflare Workers and D1) replaced v1 (discord.js
+v12, `!` prefix commands, MongoDB, Heroku) in December 2026. [PLAN.md](PLAN.md) has the phases, the
 checklist and the decision log. Read it before starting work, and update its checkboxes and
 decision log as part of any change that completes or changes a plan item.
 
@@ -30,7 +30,6 @@ npm run register:global  # register global commands for the dev app (.dev.vars)
 npm run register:prod    # production app's global commands from .prod.vars: only when a person explicitly asks
 npm run deploy           # deploy the dev Worker (apocabot-dev)
 npm run build:games      # validate games/*.yaml and write src/generated/games.ts (pre-hooks run this for you)
-npm run convert -- <game-id> [--force]   # draft games/<id>.yaml from legacy/moves/<id>.js, with a review list
 npm run build:games -- --only=masks      # validate/build only some games (or ONLY_GAMES=...)
 npm run migrate:mongo -- <export.json> --out <dir outside repo>   # v1 Mongo export -> SQL + report
 npm run db:migrate:local # apply migrations/ to the local D1 used by npm run dev
@@ -124,16 +123,16 @@ npx wrangler d1 migrations apply DB --remote --env production   # production D1 
   the repo. `dumps/` is git-ignored; never commit, upload or paste their contents anywhere. Use
   synthetic fixtures in tests.
 
-## Legacy code (`legacy/`, or the repo root until Phase 1 moves it)
+## Legacy code
 
-Treat v1 as read-only reference. Don't fix bugs in it, except to correct source text before
-conversion. Loading `legacy/moves/*.js` pulls in `functions/*.js` and `mungu.js`, which try to
-connect to MongoDB, so stub those modules in conversion scripts. The v1 storage format is documented
-in PLAN.md under "Legacy data".
+v1 is preserved at the git tag `v1-final` (its code was in `legacy/` during the rebuild, along with
+`scripts/convert-legacy.ts`, which drafted the game YAML from it). Read it there if you need to
+check how v1 behaved; don't restore it. The v1 storage format is documented in PLAN.md under
+"Legacy data", and `scripts/migrate-mongo.ts` maps it to D1.
 
 ## Conventions
 
-- Branch off `master`. Commit or push only when asked.
+- Branch off `main`. Commit or push only when asked.
 - Keep game YAML diffs focused, so non-programmers can review text changes.
 - Contributors such as Patreon supporters fix move text through YAML PRs. Keep the schema errors
   readable.

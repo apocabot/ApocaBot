@@ -48,18 +48,18 @@ and custom moves from the old bot have been carried over to the same channels; r
 `/character show` to see yours. The old prefix setting (`!setprefix`) is gone because slash
 commands don't need one.
 
-| Old command                     | New command                                  |
-| ------------------------------- | -------------------------------------------- |
-| `!setgame`                      | `/game set`                                  |
-| `!newcharacter`                 | `/character new`                             |
-| `!character`                    | `/character show`                            |
-| `!set` / `!shift`               | `/stat set` / `/stat shift`                  |
-| `!roll`                         | `/roll`                                      |
-| `!<move name>`, e.g. `!hack`    | `/move name:hack`                            |
-| `!menu`, `!command?`            | `/move` (the list filters as you type)       |
-| `!gear`, `!notes`               | `/gear`, `/notes`                            |
-| `!newmove`, `!move`, `!movelist` | `/custom-move create`, `/move`, `/custom-move list` |
-| `!session`                      | `/move name:end` (games with an end-of-session move)                  |
+| Old command                      | New command                                          |
+| -------------------------------- | ---------------------------------------------------- |
+| `!setgame`                       | `/game set`                                          |
+| `!newcharacter`                  | `/character new`                                     |
+| `!character`                     | `/character show`                                    |
+| `!set` / `!shift`                | `/stat set` / `/stat shift`                          |
+| `!roll`                          | `/roll`                                              |
+| `!<move name>`, e.g. `!hack`     | `/move name:hack`                                    |
+| `!menu`, `!command?`             | `/move` (the list filters as you type)               |
+| `!gear`, `!notes`                | `/gear`, `/notes`                                    |
+| `!newmove`, `!move`, `!movelist` | `/custom-move create`, `/move`, `/custom-move list`  |
+| `!session`                       | `/move name:end` (games with an end-of-session move) |
 
 ## Commands
 
