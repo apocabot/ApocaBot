@@ -112,11 +112,17 @@ export async function loadSheet(env: AppEnv, table: Table, ownerId: string): Pro
 
 /** The sheet's message body: Components V2, so no content or embeds. */
 export function sheetMessage(data: SheetData, options: SheetOptions): APIInteractionResponseCallbackData {
+  const components = sheetComponents(data, options);
+  // Discord rejects a whole message if two components share a custom_id.
+  const ids = components
+    .flatMap((c) => (c.type === ComponentType.ActionRow ? c.components : []))
+    .map((c) => ('custom_id' in c ? c.custom_id : ''));
+  const dupe = ids.find((id, i) => id && ids.indexOf(id) !== i);
+  if (dupe) throw new Error(`duplicate custom_id on a sheet: ${dupe}`);
+  fitText(components);
   return {
     flags: MessageFlags.IsComponentsV2,
-    components: [
-      { type: ComponentType.Container, accent_color: EMBED_COLOR, components: sheetComponents(data, options) },
-    ],
+    components: [{ type: ComponentType.Container, accent_color: EMBED_COLOR, components }],
     allowed_mentions: { parse: [] },
   };
 }
@@ -226,7 +232,7 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
       out.push(
         row(
           select(
-            id('move'),
+            id('cmove'),
             'Custom moves…',
             customMoves.slice(0, MAX_OPTIONS).map((m) => ({
               label: m.name.slice(0, 100),
@@ -286,7 +292,7 @@ function movePanel(data: SheetData, ref: string, id: (action: string, ...args: s
     const how = move ? rollHint(game, move) : `Roll ${custom!.roll}`;
     controls.push(button(how, id('roll', ref), ButtonStyle.Primary));
   }
-  const closeRow = row(button('Close', id('sheet')));
+  const closeRow = row(button('Close', id('close')));
   return [
     separator(),
     text(`### ${name}\n${clip((custom ?? move)!.text, MAX_MOVE_TEXT, '/move')}`),
@@ -384,7 +390,8 @@ export async function sheetComponent(
   const values = 'values' in interaction.data ? interaction.data.values : [];
 
   switch (action) {
-    case 'sheet':
+    case 'sheet': // Refresh
+    case 'close': // close an opened move
       return update(click);
 
     case 'stat': // Roll a stat
@@ -392,6 +399,7 @@ export async function sheetComponent(
       return update(click);
 
     case 'move': // open the move in the sheet; rolling it is a separate click
+    case 'cmove':
       return update(click, values[0]);
 
     case 'roll': // the opened move's Roll button, or its stat menu
@@ -682,6 +690,21 @@ function log(click: Click, name: string, description: string, components?: APIAc
 }
 
 // --- Helpers -----------------------------------------------------------------------------------
+
+/** Discord allows about 4000 characters of text per message: shorten the longest text until it fits. */
+const MAX_MESSAGE_TEXT = 3900;
+function fitText(components: APIComponentInContainer[]) {
+  const texts = components.flatMap((c) =>
+    c.type === ComponentType.TextDisplay ? [c] : c.type === ComponentType.Section ? c.components : [],
+  );
+  let over = texts.reduce((n, t) => n + t.content.length, 0) - MAX_MESSAGE_TEXT;
+  while (over > 0) {
+    const longest = texts.reduce((a, b) => (b.content.length > a.content.length ? b : a));
+    const keep = Math.max(0, longest.content.length - over - 2);
+    over -= longest.content.length - keep - 2;
+    longest.content = `${longest.content.slice(0, keep)} …`;
+  }
+}
 
 function checksStat(game: Game, id: string): Checks {
   const stat = game.stats.find((s): s is Checks => s.id === id && s.type === 'checks');

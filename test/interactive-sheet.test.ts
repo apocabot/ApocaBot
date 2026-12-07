@@ -65,6 +65,43 @@ describe('the interactive sheet', () => {
     }
   });
 
+  it('never repeats a control id, with every kind of move opened (Discord rejects the message)', async () => {
+    for (const game of allGames) {
+      const who = await tableWithCharacter(game.id);
+      await submit(who, 'custom-move:create:', { name: 'Fly High', roll: '+1', text: 'Up.' });
+      const sheet = await run(who, 'character', 'show');
+      const states = [sheet];
+      for (const m of game.moves.filter((m) => m.category === game.categories[0]!.id)) {
+        states.push(await choose(who, control(sheet, /^Basic Moves|Moves…$/), [m.id]));
+      }
+      states.push(await choose(who, control(sheet, /^Custom moves/), ['custom:fly-high']));
+      for (const state of states) {
+        const ids = componentsOf(state)
+          .map((c) => c.custom_id)
+          .filter(Boolean);
+        expect(new Set(ids).size, `${game.id}: ${ids.join(' ')}`).toBe(ids.length);
+        expect(componentsOf(state).length, game.id).toBeLessThanOrEqual(40);
+      }
+    }
+  });
+
+  it('keeps the text within Discord’s limit with long gear and notes and a move open', async () => {
+    const { who } = await dwSheet();
+    for (let i = 0; i < 15; i++) {
+      await run(who, 'gear', 'add', { text: `${i} ${'x'.repeat(280)}` });
+      await run(who, 'notes', 'add', { text: `${i} ${'y'.repeat(280)}` });
+    }
+    const sheet = await run(who, 'character', 'show');
+    const opened = await choose(who, control(sheet, /^Basic Moves/), ['defy-danger']);
+    for (const res of [sheet, opened]) {
+      const total = componentsOf(res)
+        .filter((c) => c.type === 10)
+        .reduce((n, c) => n + c.content.length, 0);
+      expect(total).toBeLessThanOrEqual(4000);
+    }
+    expect(textOf(opened)).toContain('Defy Danger');
+  });
+
   it('only lets the owner use it, and shows other players’ sheets read-only', async () => {
     const { who, sheet } = await dwSheet();
     const other = { ...who, user: 'u2' };
