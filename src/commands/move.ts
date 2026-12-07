@@ -26,7 +26,7 @@ import type { AppEnv } from '../env.js';
 import { UserError } from '../errors.js';
 import { choosableStats, findMove, searchMoves, type Game, type Move } from '../games/index.js';
 import { slugify } from './customMove.js';
-import { findTable, myCharacter, requireTable, speaker, type Table } from './context.js';
+import { findTable, myCharacter, requireMyCharacter, requireTable, speaker, type Table } from './context.js';
 import { onMissActive } from './game.js';
 import { rollableEntries } from './relations.js';
 import { getCampaignState } from '../db/campaigns.js';
@@ -115,6 +115,8 @@ export function makeMoveCommand(rng: Rng = cryptoRng): Command {
     async button({ interaction, env, action, payload, effects }) {
       const [ref = '', stat = '', bonus = '', withName = ''] = payload.split('|').map(unescapeField);
       const picked = action === 'pick' && 'values' in interaction.data ? interaction.data.values[0] : undefined;
+      // The menu only rolls: if the character has gone since it was shown, say so rather than post text.
+      if (action === 'pick') await requireMyCharacter(interaction, env, await requireTable(interaction, env));
       const res = await runMove(interaction, env, rng, {
         ref,
         stat: picked ?? (stat || undefined),

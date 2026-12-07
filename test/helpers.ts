@@ -137,12 +137,12 @@ export async function click(who: Who, customId: string, message: object = {}): P
 }
 
 /** Choose `values` in the select menu with the given custom_id. */
-export async function choose(who: Who, customId: string, values: string[]): Promise<any> {
+export async function choose(who: Who, customId: string, values: string[], message: object = {}): Promise<any> {
   const interaction = {
     ...base(who),
     type: InteractionType.MessageComponent,
     data: { component_type: 3, custom_id: customId, values },
-    message: { id: 'm1' },
+    message: { id: 'm1', ...message },
   };
   return handleInteraction(interaction as any, appEnv(), effects);
 }

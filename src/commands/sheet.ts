@@ -131,11 +131,14 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
   const { table, character, shared, gear, notes, customMoves } = data;
   const { game } = table;
   const owner = character.user_id;
-  const id = (action: string, ...args: string[]) => customId(NAME, action, [owner, ...args].join('|'));
+  // The campaign id makes old sheets fail clearly after /game set starts a new campaign here.
+  const id = (action: string, ...args: string[]) =>
+    customId(NAME, action, [owner, String(table.campaign.id), ...args].join('|'));
   const out: APIComponentInContainer[] = [];
 
   // Header and stats
-  const heading = text(`## ${character.name}\n-# ${game.name}`);
+  // The time makes a pinned or older copy's age obvious (it only redraws when clicked).
+  const heading = text(`## ${character.name}\n-# ${game.name} · updated <t:${Math.floor(Date.now() / 1000)}:R>`);
   out.push(
     game.icon
       ? {
@@ -191,24 +194,27 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
       if (s.type !== 'checks') continue;
       const marked = (statValue(game, character.stats, s.id) as string[]) ?? [];
       if (s.choices) {
-        out.push(
-          row({
-            ...select(
-              id('checks', s.id),
-              `${s.label}…`,
-              s.choices.map((c) => ({ label: c.label, value: c.id, default: marked.includes(c.id) })),
-            ),
-            min_values: 0,
-            max_values: s.choices.length,
-          }),
-        );
+        const choices = s.choices.slice(0, MAX_OPTIONS);
+        if (choices.length) {
+          out.push(
+            row({
+              ...select(
+                id('checks', s.id),
+                `${s.label}…`,
+                choices.map((c) => ({ label: c.label, value: c.id, default: marked.includes(c.id) })),
+              ),
+              min_values: 0,
+              max_values: choices.length,
+            }),
+          );
+        }
       } else if (marked.length) {
         out.push(
           row(
             select(
               id('uncheck', s.id),
               `Clear ${s.label.toLowerCase()}…`,
-              marked.slice(0, MAX_OPTIONS).map((m, i) => ({ label: m.slice(0, 100), value: String(i) })),
+              marked.slice(0, MAX_OPTIONS).map((m) => ({ label: m.slice(0, 100), value: m.slice(0, 100) })),
             ),
           ),
         );
@@ -218,23 +224,27 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
     // Moves
     const basic = game.moves.filter((m) => m.category === game.categories[0]!.id);
     out.push(separator());
-    out.push(
-      row(
-        select(
-          id('move'),
-          `${game.categories[0]!.name}…`,
-          basic
-            .slice(0, MAX_OPTIONS)
-            .map((m) => ({ label: m.name.slice(0, 100), value: m.id, description: rollHint(game, m) })),
+    if (basic.length) {
+      out.push(
+        row(
+          select(
+            id('move'),
+            `${game.categories[0]!.name}…`,
+            basic
+              .slice(0, MAX_OPTIONS)
+              .map((m) => ({ label: m.name.slice(0, 100), value: m.id, description: rollHint(game, m) })),
+          ),
         ),
-      ),
-    );
+      );
+    }
     if (customMoves.length) {
       out.push(
         row(
           select(
             id('cmove'),
-            'Custom moves…',
+            customMoves.length > MAX_OPTIONS
+              ? `Custom moves (first ${MAX_OPTIONS} of ${customMoves.length}; /move has them all)…`
+              : 'Custom moves…',
             customMoves.slice(0, MAX_OPTIONS).map((m) => ({
               label: m.name.slice(0, 100),
               value: `${CUSTOM}${m.slug}`,
@@ -340,7 +350,7 @@ interface Click {
   rng: Rng;
 }
 
-/** Parses "<ownerId>|<args>" and turns away anyone but the owner. */
+/** Parses "<ownerId>|<campaignId>|<args>": turns away anyone but the owner, and sheets of an old campaign. */
 async function start(
   interaction: APIMessageComponentInteraction | APIModalSubmitInteraction,
   env: AppEnv,
@@ -348,8 +358,13 @@ async function start(
   effects: Effects,
   rng: Rng,
 ): Promise<Click | APIInteractionResponse> {
-  const [owner = '', ...args] = payload.split('|');
+  const [owner = '', campaignId = '', ...args] = payload.split('|');
   const table = await requireTable(interaction, env);
+  if (campaignId !== String(table.campaign.id)) {
+    return ephemeral(
+      "This sheet is from a campaign this channel isn't playing any more. Open a current one with `/character show`.",
+    );
+  }
   if (owner !== userId(interaction)) {
     const character = await getCharacter(env.DB, table.campaign.id, owner);
     return ephemeral(
@@ -368,6 +383,10 @@ async function update(click: Click, openMove?: string): Promise<APIInteractionRe
     data: sheetMessage(data, { interactive: true, openMove }),
   };
 }
+
+/** A custom_id for this click's owner and campaign. */
+const clickId = (click: Click, action: string, ...args: string[]) =>
+  customId(NAME, action, [click.owner, String(click.table.campaign.id), ...args].join('|'));
 
 /** Post a /roll or /move result for the table (the sheet updates with the response). */
 function post(click: Click, response: APIInteractionResponse, privately = false) {
@@ -425,13 +444,18 @@ export async function sheetComponent(
     case 'chg': {
       const { stat, scope, current } = await numberStat(click, a1, a2);
       return modal(
-        customId(NAME, 'chg', [click.owner, a1, a2].join('|')),
-        `Change ${stat.label} (now ${formatStat(scope, stat, current)})`,
+        clickId(click, 'chg', a1, a2),
+        stat.type === 'clock'
+          ? `Change ${stat.label} (step ${statValue(scope, current, stat.id)} of ${stat.labels.length - 1})`
+          : `Change ${stat.label} (now ${formatStat(scope, stat, current)})`,
         [
           {
             id: 'amount',
             label: 'Amount',
-            description: 'Add or subtract with a sign (+1, -3), or set it with = (=12, =-1).',
+            description:
+              stat.type === 'clock'
+                ? `Move the clock with a sign (+1, -2), or set its step with = (=0 to =${stat.labels.length - 1}).`
+                : 'Add or subtract with a sign (+1, -3), or set it with = (=12, =-1).',
             required: true,
             maxLength: 10,
           },
@@ -450,13 +474,21 @@ export async function sheetComponent(
       return undo(click, a1, a2, Number(a3), Number(click.args[3]));
 
     case 'checks': {
+      // Apply only what the player toggled on this message, so an older sheet can't undo a /mark.
       const stat = checksStat(game, a1);
-      const chosen = stat.choices!.filter((c) => values.includes(c.id)).map((c) => c.id);
-      const updated = await updateCharacter(env.DB, campaign.id, click.owner, (c) => ({
-        stats: { ...c.stats, [stat.id]: chosen },
-        result: (statValue(game, c.stats, stat.id) as string[]) ?? [],
-      }));
+      const shown = shownDefaults(interaction);
+      const updated = await updateCharacter<string[]>(env.DB, campaign.id, click.owner, (c) => {
+        const current = (statValue(game, c.stats, stat.id) as string[]) ?? [];
+        const was = shown ?? current;
+        const add = values.filter((v) => !was.includes(v));
+        const remove = was.filter((v) => !values.includes(v));
+        const next = stat
+          .choices!.map((ch) => ch.id)
+          .filter((i) => (current.includes(i) || add.includes(i)) && !remove.includes(i));
+        return { stats: { ...c.stats, [stat.id]: next }, result: current };
+      });
       if (updated) {
+        const chosen = (updated.after.stats[stat.id] as string[]) ?? [];
         const label = (ids: string[]) => ids.map((i) => checkLabel(stat, i)).join(', ');
         const marked = chosen.filter((i) => !updated.result.includes(i));
         const cleared = updated.result.filter((i) => !chosen.includes(i));
@@ -474,7 +506,7 @@ export async function sheetComponent(
       const stat = checksStat(game, a1);
       const updated = await updateCharacter<string | null>(env.DB, campaign.id, click.owner, (c) => {
         const marked = (statValue(game, c.stats, stat.id) as string[]) ?? [];
-        const entry = marked[Number(values[0])];
+        const entry = marked.find((m) => m.slice(0, 100) === values[0]);
         if (entry === undefined) return { result: null };
         return { stats: clearCheck(game, c.stats, stat, entry).values, result: entry };
       });
@@ -485,7 +517,7 @@ export async function sheetComponent(
     case 'add': {
       const what = a1 === 'gear' ? 'gear' : a1 === 'note' ? 'note' : 'check';
       const label = what === 'check' ? singular(checksStat(game, a2).label) : what;
-      return modal(customId(NAME, 'add', [click.owner, ...click.args].join('|')), `Add ${label}`, [
+      return modal(clickId(click, 'add', ...click.args), `Add ${label}`, [
         {
           id: 'text',
           label: cap(label),
@@ -574,7 +606,10 @@ export async function sheetAfterEdit(
   effects: Effects,
 ): Promise<APIInteractionResponse> {
   const click: Click = { interaction, env, table, owner: userId(interaction), args: [], effects, rng: cryptoRng };
-  post(click, summary);
+  const changed =
+    summary.type === InteractionResponseType.ChannelMessageWithSource &&
+    summary.data?.embeds?.[0]?.description !== 'No changes.';
+  if (changed) post(click, summary);
   return update(click);
 }
 
@@ -605,7 +640,10 @@ async function changeNumber(click: Click): Promise<APIInteractionResponse> {
   // "+1"/"-3" add or subtract; "=12"/"=-1" set. A bare "1" is refused: it's too easy to mean +1.
   const setting = typed.startsWith('=');
   const amount = setting ? typed.slice(1) : typed;
-  const note = (form.get('note') ?? '').trim().slice(0, 100);
+  const note = (form.get('note') ?? '')
+    .replace(/[*_~`|\n]/g, '')
+    .trim()
+    .slice(0, 100);
   if (!(setting ? /^[+-]?\d{1,6}$/ : /^[+-]\d{1,6}$/).test(amount)) {
     const n = typed.replace(/\D/g, '') || '12';
     throw new UserError(
@@ -642,11 +680,7 @@ async function changeNumber(click: Click): Promise<APIInteractionResponse> {
   }
   if (change.from !== change.to) {
     const line = `${describeChange(scope, change, before, after)}${where === 's' ? ' (shared)' : ''}`;
-    const undoId = customId(
-      NAME,
-      'undo',
-      [click.owner, where, stat.id, String(change.from), String(change.to)].join('|'),
-    );
+    const undoId = clickId(click, 'undo', where, stat.id, String(change.from), String(change.to));
     log(click, name, `${line}${note ? `\n*${note}*` : ''}`, buttonRow('Undo', undoId));
   }
   return update(click);
@@ -667,7 +701,8 @@ async function undo(
     if (statValue(scope, values, stat.id) !== to) {
       throw new UserError(`${stat.label} has changed since then, so I left it alone. Change it from your sheet.`);
     }
-    return { ...values, [stat.id]: from };
+    // Through applySet, so bounds that depend on other stats (XP max from Level) still hold.
+    return applySet(scope, values, [{ token: stat.id, value: String(from) }]).values;
   };
   if (where === 's') {
     await updateCampaignState(click.env.DB, campaign.id, (st) => ({
@@ -682,10 +717,16 @@ async function undo(
   return {
     type: InteractionResponseType.UpdateMessage,
     data: {
-      embeds: embed ? [{ ...embed, description: `~~${embed.description ?? ''}~~ · undone` }] : [],
+      embeds: embed ? [{ ...embed, description: struck(embed.description ?? '') }] : [],
       components: [],
     },
   };
+}
+
+/** The posted change with its first line (the change, not the note) struck through. */
+function struck(description: string): string {
+  const [first = '', ...rest] = description.split('\n');
+  return [`~~${first}~~ · undone`, ...rest].join('\n');
 }
 
 /** Post a change for the table, like /stat does. */
@@ -699,13 +740,43 @@ function log(click: Click, name: string, description: string, components?: APIAc
 
 // --- Helpers -----------------------------------------------------------------------------------
 
-/** Discord allows about 4000 characters of text per message: shorten the longest text until it fits. */
+/** The options a select showed as chosen on the clicked message (undefined if it can't be found). */
+function shownDefaults(interaction: APIMessageComponentInteraction): string[] | undefined {
+  const target = interaction.data.custom_id;
+  let found: string[] | undefined;
+  const visit = (c: unknown) => {
+    if (!c || typeof c !== 'object' || found) return;
+    const o = c as { custom_id?: string; options?: { value: string; default?: boolean }[]; components?: unknown[] };
+    if (o.custom_id === target && o.options) found = o.options.filter((x) => x.default).map((x) => x.value);
+    o.components?.forEach(visit);
+  };
+  (interaction.message?.components ?? []).forEach(visit);
+  return found;
+}
+
+/**
+ * Discord allows about 4000 characters of text per message. Count labels, placeholders and menu
+ * options too (to be safe), then shorten the longest text display until it fits.
+ */
 const MAX_MESSAGE_TEXT = 3900;
 function fitText(components: APIComponentInContainer[]) {
   const texts = components.flatMap((c) =>
     c.type === ComponentType.TextDisplay ? [c] : c.type === ComponentType.Section ? c.components : [],
   );
-  let over = texts.reduce((n, t) => n + t.content.length, 0) - MAX_MESSAGE_TEXT;
+  const controls = components
+    .flatMap((c) => (c.type === ComponentType.ActionRow ? c.components : []))
+    .reduce((n, c) => {
+      if (c.type === ComponentType.Button) return n + ('label' in c ? (c.label ?? '').length : 0);
+      if (c.type === ComponentType.StringSelect) {
+        return (
+          n +
+          (c.placeholder ?? '').length +
+          c.options.reduce((m, o) => m + o.label.length + (o.description ?? '').length, 0)
+        );
+      }
+      return n;
+    }, 0);
+  let over = texts.reduce((n, t) => n + t.content.length, 0) + controls - MAX_MESSAGE_TEXT;
   while (over > 0) {
     const longest = texts.reduce((a, b) => (b.content.length > a.content.length ? b : a));
     const keep = Math.max(0, longest.content.length - over - 2);

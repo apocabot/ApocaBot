@@ -414,6 +414,14 @@ Slash commands stay either way: they're the quick path and what screen readers h
 - [x] `/stat set|shift note:` (like the sheet's note); option descriptions say their defaults;
       `/move` on a choose-a-stat move without `stat` replies privately with a stat menu and posts
       the roll, instead of an error
+- [x] Review fixes (code review + design review): older sheets apply only what was toggled (a
+      stale sheet can't undo a `/mark`), conditions are cleared by text not position, sheet ids
+      carry the campaign id (old sheets fail clearly after `/game set`), menus stay within 25
+      options (schema caps `choices` at 25), the text budget counts control labels, follow-ups
+      retry for ~10 s and honour 429 then tell the player privately, Undo goes through `applySet`,
+      clocks show their step in the Change form, notes can't break formatting, the edit form
+      doesn't post "No changes.", the sheet shows when it was last drawn
+- [ ] Decide whether notes are private (see the design review in the 2026-12-07 log)
 - [ ] Play-test in the dev server (Dungeon World first), then merge to `master`
 
 ## Open questions

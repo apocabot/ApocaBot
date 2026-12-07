@@ -32,7 +32,7 @@ describe('the interactive sheet', () => {
   it('builds controls from the game: stat roll, Change buttons, damage die, basic moves', async () => {
     const { sheet } = await dwSheet();
     expect(isPrivate(sheet)).toBe(true);
-    expect(textOf(sheet)).toMatch(/^Bramble\nDungeon World\n\*\*STR\*\* \+2/);
+    expect(textOf(sheet)).toMatch(/^Bramble\nDungeon World · updated <t:\d+:R>\n\*\*STR\*\* \+2/);
     const all = componentsOf(sheet);
     const statSelect = all.find((c) => c.placeholder === 'Roll a stat…');
     expect(statSelect.options.map((o: any) => o.value)).toEqual(['str', 'dex', 'con', 'int', 'wis', 'cha']);
@@ -75,6 +75,8 @@ describe('the interactive sheet', () => {
     for (const game of allGames) {
       const who = await tableWithCharacter(game.id);
       await submit(who, 'custom-move:create:', { name: 'Fly High', roll: '+1', text: 'Up.' });
+      await run(who, 'gear', 'add', { text: 'Rope' });
+      await run(who, 'notes', 'add', { text: 'A note' });
       const sheet = await run(who, 'character', 'show');
       const states = [sheet];
       for (const m of game.moves.filter((m) => m.category === game.categories[0]!.id)) {
@@ -106,6 +108,51 @@ describe('the interactive sheet', () => {
       expect(total).toBeLessThanOrEqual(4000);
     }
     expect(textOf(opened)).toContain('Defy Danger');
+  });
+
+  it('an older sheet only applies what was toggled on it, so it can’t undo a /mark', async () => {
+    const who = await tableWithCharacter('masks');
+    const old = await run(who, 'character', 'show'); // nothing marked
+    await run(who, 'mark', undefined, { what: 'angry' });
+    // On the old sheet the player ticks Insecure: Angry (marked since) must stay.
+    const res = await choose(who, control(old, /^Conditions/), ['insecure'], { components: old.data.components });
+    expect(textOf(res)).toContain('**Conditions:** Angry, Insecure');
+  });
+
+  it('refuses sheets from a campaign the channel no longer plays', async () => {
+    const { who, sheet } = await dwSheet();
+    await run(who, 'game', 'set', { game: 'masks' }); // a new campaign in this channel
+    await run(who, 'character', 'new', { name: 'Newcomer' });
+    expect(textOf(await click(who, control(sheet, /^HP ±$/)))).toMatch(/campaign this channel isn't playing/);
+  });
+
+  it('undo respects bounds that depend on other stats', async () => {
+    const { who, sheet } = await dwSheet();
+    const level = await click(who, control(sheet, /^Level ±$/));
+    takeFollowUps();
+    await submit(who, level.data.custom_id, { amount: '+2' }); // Level 3, XP max 10
+    const undoLevel = takeFollowUps()[0].components[0].components[0].custom_id;
+    const xp = await click(who, control(sheet, /^XP ±$/));
+    await submit(who, xp.data.custom_id, { amount: '=10' });
+    // Putting Level back to 1 would leave XP 10 over its max of 8; DW lets XP exceed, so it's allowed here.
+    const undone = await click(who, undoLevel, { embeds: [{ description: '**Level:** 1 → 3\n*a note*' }] });
+    expect(undone.data.embeds[0].description).toBe('~~**Level:** 1 → 3~~ · undone\n*a note*');
+  });
+
+  it('shows a clock’s step in its Change form (Apocalypse World)', async () => {
+    const who = await tableWithCharacter('apocalypse-world');
+    const sheet = await run(who, 'character', 'show');
+    const form = await click(who, control(sheet, /^Harm ±$/i));
+    expect(form.data.title).toBe('Change Harm (step 0 of 6)');
+    expect(textOf(await submit(who, form.data.custom_id, { amount: '=4' }))).toContain("It's 10 o'clock");
+  });
+
+  it('does not post "No changes." from the edit form', async () => {
+    const { who, sheet } = await dwSheet();
+    const form = await click(who, control(sheet, /^Edit sheet$/));
+    takeFollowUps();
+    await submit(who, form.data.custom_id, { name: 'Bramble', stats: 'str +2' });
+    expect(takeFollowUps()).toHaveLength(0);
   });
 
   it('only lets the owner use it, and shows other players’ sheets read-only', async () => {
@@ -248,7 +295,7 @@ describe('the interactive sheet', () => {
     const added = await submit(who, form.data.custom_id, { text: 'scared of the dark' });
     expect(added.type).toBe(UPDATE);
     expect(textOf(added)).toContain('scared of the dark');
-    const cleared = await choose(who, control(added, /^Clear conditions/), ['0']);
+    const cleared = await choose(who, control(added, /^Clear conditions/), ['scared of the dark']);
     expect(textOf(cleared)).not.toContain('scared of the dark');
   });
 

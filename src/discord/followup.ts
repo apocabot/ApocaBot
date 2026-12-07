@@ -22,24 +22,35 @@ export function workerEffects(interaction: APIInteraction, ctx: ExecutionContext
 
 const API = 'https://discord.com/api/v10';
 
+/** Waits before each try, in ms: Discord may not have processed our response yet (it answers 404). */
+const BACKOFF = [300, 500, 1000, 2000, 3000, 4000];
+
 /**
- * POST the follow-up. It can arrive before Discord has processed our response, which Discord
- * answers with 404 (unknown interaction), so retry briefly.
+ * POST the follow-up. Retries a 404 (sent before Discord processed our response), 5xx, and 429
+ * (after Discord's retry_after), for about 10 seconds; waitUntil allows 30. If it still fails,
+ * tries to tell the player privately, because the sheet has already updated as if it worked.
  */
 async function sendFollowUp(interaction: APIInteraction, data: APIInteractionResponseCallbackData): Promise<void> {
   const url = `${API}/webhooks/${interaction.application_id}/${interaction.token}`;
-  for (let attempt = 0; attempt < 4; attempt++) {
-    if (attempt) await new Promise((r) => setTimeout(r, 250 * attempt));
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
+  const post = (body: unknown) =>
+    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let wait = BACKOFF[0]!;
+  for (let attempt = 0; attempt < BACKOFF.length; attempt++) {
+    await new Promise((r) => setTimeout(r, wait));
+    const res = await post(data);
     if (res.ok) return;
-    if (res.status !== 404 && res.status < 500) {
+    wait = BACKOFF[attempt + 1] ?? 0;
+    if (res.status === 429) {
+      const body = (await res.json().catch(() => ({}))) as { retry_after?: number };
+      wait = Math.max(wait, Math.ceil((body.retry_after ?? 1) * 1000));
+    } else if (res.status !== 404 && res.status < 500) {
       console.error(`follow-up failed: ${res.status} ${await res.text()}`);
-      return;
+      break;
     }
   }
-  console.error('follow-up failed after retries');
+  console.error('follow-up not delivered');
+  await post({
+    content: "I couldn't post that to the channel (Discord didn't accept it in time). Please try again.",
+    flags: 64,
+  }).catch(() => undefined);
 }

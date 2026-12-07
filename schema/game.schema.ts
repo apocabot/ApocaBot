@@ -84,6 +84,8 @@ const StatSchema = z.discriminatedUnion('type', [
           affects: z.strictObject({ moves: z.array(slug).min(1), by: int }).optional(),
         }),
       )
+      .min(1, 'list at least one choice, or leave choices out for free-text entries')
+      .max(25, 'Discord menus hold at most 25 choices')
       .optional(),
     /** Shown when every choice is marked. */
     full_note: text.optional(),
