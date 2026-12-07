@@ -131,7 +131,7 @@ export const characterCommand: Command = {
   },
 
   async modal({ interaction, env, action, payload, effects }) {
-    if (action === 'add' || action === 'chg' || action === 'items')
+    if (action === 'add' || action === 'chg' || action === 'items' || action === 'rel')
       return sheetModal(interaction, env, action, payload, effects);
     const values = modalValues(interaction.data);
     try {

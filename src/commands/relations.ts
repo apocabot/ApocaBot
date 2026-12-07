@@ -16,9 +16,11 @@ import {
 import { listCharacters, updateCharacter } from '../db/characters.js';
 import { parseOptions, userId } from '../discord/options.js';
 import { reply } from '../discord/util.js';
+import type { Character } from '../db/characters.js';
 import {
   adjust,
   entries,
+  findEntry,
   formatEntry,
   NO_SIDE,
   removeEntry,
@@ -28,7 +30,8 @@ import {
   type Adjustment,
   type RelationState,
 } from '../engine/relations.js';
-import { describeChange, shiftOne, type Change } from '../engine/sheet.js';
+import { describeChange, shiftOne, type Change, type StatValues } from '../engine/sheet.js';
+import type { FeatureState } from '../engine/state.js';
 import { UserError } from '../errors.js';
 import { allRelations, findRelation, type Game, type Relation } from '../games/index.js';
 import { findTable, requireMyCharacter, requireTable } from './context.js';
@@ -142,41 +145,22 @@ export function makeRelationCommand(rel: Relation): Command {
       const by = opts.integer('amount') ?? 1;
       const verb = opts.subcommand ?? '';
 
+      const op: RelationOp =
+        verb === 'remove' && relation.kind !== 'flag'
+          ? { kind: 'remove' }
+          : verb === 'set'
+            ? { kind: 'set', value: opts.integer('value') ?? 0 }
+            : { kind: 'shift', by: verb === verbs.up ? by : -by };
       const updated = await updateCharacter(env.DB, table.campaign.id, userId(interaction), (c) => {
-        const current = c.features.relations?.[relation.id];
-        let next: RelationState;
-        let line: string;
-        let mark: Change | undefined;
-        const stats = { ...c.stats };
-        if (verb === 'remove' && relation.kind !== 'flag') {
-          const removed = removeEntry(current, sideId, who);
-          next = removed.state;
-          line = `Removed ${removed.name} from your ${relation.label}.`;
-        } else {
-          let adj: Adjustment;
-          if (verb === 'set') adj = setValue(relation, current, sideId, who, opts.integer('value') ?? 0);
-          else adj = adjust(relation, current, sideId, who, verb === verbs.up ? by : -by);
-          next = adj.state;
-          line = describeAdjustment(relation, sideId, adj);
-          if (adj.wrapped?.mark) {
-            const stat = table.game.stats.find((s) => s.id === adj.wrapped!.mark);
-            if (stat) mark = shiftOne(table.game, stats, stat, 1);
-          }
-          if (verb === verbs.down && relation.kind === 'count' && relation.spend_text)
-            line += `\n\n${relation.spend_text}`;
-        }
-        return {
-          stats,
-          features: { ...c.features, relations: { ...(c.features.relations ?? {}), [relation.id]: next } },
-          result: { line, mark },
-        };
+        const done = changeRelation(table.game, relation, c, sideId, who, op);
+        return { stats: done.stats, features: done.features, result: done };
       });
       if (!updated) throw new UserError('You need a character first.');
-      const { line, mark } = updated.result;
+      const { line, mark, spendText } = updated.result;
       const extra = mark ? `\n${describeChange(table.game, mark, updated.before.stats, updated.after.stats)}` : '';
       return reply({
         author: { name: updated.after.name },
-        description: line + extra,
+        description: line + extra + (spendText ? `\n\n${spendText}` : ''),
         footer: { text: table.game.name },
       });
     },
@@ -199,6 +183,72 @@ export function makeRelationCommand(rel: Relation): Command {
         .slice(0, 25)
         .map((n) => ({ name: n, value: n }));
     },
+  };
+}
+
+export type RelationOp = { kind: 'shift'; by: number } | { kind: 'set'; value: number } | { kind: 'remove' };
+
+export interface RelationChange {
+  stats: StatValues;
+  features: FeatureState;
+  /** "**Hx with Lucky:** +1 → +2", plus the reset when it wrapped. */
+  line: string;
+  /** The stat marked when the value wrapped (Hx at +4 marks experience). */
+  mark?: Change;
+  /** The entry's name as stored, and its value before and after (undefined: not on the list). */
+  name: string;
+  before?: number;
+  after?: number;
+  /** The relation's spend_text, when Strings or Debts were spent. */
+  spendText?: string;
+}
+
+/** One change to a character's relation (shared by /hx and friends and the sheet). Throws UserError. */
+export function changeRelation(
+  game: Game,
+  relation: Relation,
+  c: Pick<Character, 'stats' | 'features'>,
+  side: string,
+  who: string,
+  op: RelationOp,
+): RelationChange {
+  const current = c.features.relations?.[relation.id];
+  const stats = { ...c.stats };
+  let state: RelationState;
+  let line: string;
+  let mark: Change | undefined;
+  let name: string;
+  let before: number | undefined;
+  let after: number | undefined;
+  let spendText: string | undefined;
+  if (op.kind === 'remove') {
+    before = findEntry(current, side, who)?.value;
+    const removed = removeEntry(current, side, who);
+    state = removed.state;
+    name = removed.name;
+    line = `Removed ${removed.name} from your ${relation.label}.`;
+  } else {
+    const adj =
+      op.kind === 'set'
+        ? setValue(relation, current, side, who, op.value)
+        : adjust(relation, current, side, who, op.by);
+    ({ state, name, before, after } = adj);
+    line = describeAdjustment(relation, side, adj);
+    if (adj.wrapped?.mark) {
+      const stat = game.stats.find((s) => s.id === adj.wrapped!.mark);
+      if (stat) mark = shiftOne(game, stats, stat, 1);
+    }
+    if (op.kind === 'shift' && op.by < 0 && relation.kind === 'count') spendText = relation.spend_text;
+  }
+  return {
+    stats,
+    features: { ...c.features, relations: { ...(c.features.relations ?? {}), [relation.id]: state } },
+    line,
+    mark,
+    name,
+    before,
+    after,
+    spendText,
   };
 }
 

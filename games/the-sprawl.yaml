@@ -228,6 +228,7 @@ moves:
     category: basic
     text: When you help or hinder another character, roll +Links with them.
     roll: plain
+    with: links
     outcomes:
       hit: On a 10+, they take +1 or -2 forward, your choice.
       partial: On a 7–9, they take +1 or -2 forward, your choice. But, you are implicated in the results of the other character’s move and may expose yourself to danger, retribution, or cost.

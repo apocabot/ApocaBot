@@ -126,6 +126,11 @@ const MoveSchema = z.strictObject({
   category: slug,
   text,
   roll: RollSchema.optional(),
+  /**
+   * The roll adds your value of this relation with someone the player picks, e.g. `with: hx` for
+   * help or interfere (roll+Hx). A rollable number or count relation of this game.
+   */
+  with: statId.optional(),
   outcomes: OutcomesSchema.optional(),
 });
 
@@ -240,6 +245,12 @@ export const GameSchema = z
       }
       if (typeof r === 'object' && 'count' in r && stats.get(r.count)?.type !== 'checks') {
         issue(['moves', i, 'roll', 'count'], `"${r.count}" is not a checks stat in this game`);
+      }
+      if (m.with) {
+        const rel = game.relations.find((x) => x.id === m.with);
+        if (!rel) issue(['moves', i, 'with'], `no relation with id "${m.with}"`);
+        else if (!rel.rollable) issue(['moves', i, 'with'], `relation "${m.with}" needs rollable: true`);
+        if (!banded) issue(['moves', i, 'with'], 'only moves that roll 2d6 can add a relation');
       }
       if (banded && !m.outcomes) issue(['moves', i], 'a move that rolls 2d6 needs outcomes (hit, partial, miss)');
       if (!banded && m.outcomes) issue(['moves', i, 'outcomes'], 'outcomes only apply to moves that roll 2d6');

@@ -101,6 +101,7 @@ moves:
     category: basic
     text: When you help or interfere with someone who's making a roll, roll+Hx (your Hx with them).
     roll: plain
+    with: hx
     outcomes:
       hit: On a 10+, they take +2 (help) or -2 (interfere) to their roll.
       partial: On a 7–9, they take +1 (help) or -1 (interfere) to their roll.

@@ -430,12 +430,18 @@ Slash commands stay either way: they're the quick path and what screen readers h
       conditions keep their own lines; track notes are in brackets ("5 / 7 (Unstable!)"). Roll
       buttons for dice sit under the move menus. Edit gear / Edit notes open the whole list in one
       form (gear one per line, notes separated by blank lines); gear changes are posted (no Undo)
-- [ ] Next session (medium): relation controls on the sheet (Hx, Strings, Debts...); favourite
-      moves (each character picks playbook moves for a second menu, in `feature_state`); a GM
-      table view (one read-only message with every character's harm and conditions)
+- [x] Relation controls (branch `relations`): an "Hx ±" button per relation opens a form (who,
+      a side menu for Debts and Influence, `+1`/`-1`/`=2`/`x`, a note), shared with `/hx` and
+      friends through `changeRelation`; posted with an Undo that also takes back an XP mark from a
+      wrap. Moves with `with:` in the YAML (help or interfere +Hx, +Links, Leverage +Giri) show a
+      "Roll … with…" menu of the names on the list, plus "Roll (no Hx)"
+- [ ] Next (medium): favourite moves (each character picks playbook moves for a second menu, in
+      `feature_state`); a GM table view (one read-only message with every character's harm and
+      conditions)
 - [ ] Later: pinned sheets that update themselves after slash-command changes (needs the bot
       token in the Worker and a table of posted sheets)
-- [ ] Play-test in the dev server (Dungeon World first), then merge to `master`
+- [x] Play-test in the dev server (Dungeon World first), then merge to `master` (merged 2026-12-07;
+      not yet deployed to production)
 
 ## Open questions
 
@@ -477,3 +483,4 @@ Slash commands stay either way: they're the quick path and what screen readers h
 - 2026-12-07: Phase 7 sheet: upgrade `/character show` rather than add `/sheet`; two move menus (the game's first category, "Basic Moves", and custom moves), with `/move` for the rest; choose-a-stat moves ask for the stat inside the sheet; owner-only controls. Rolling a stat from the sheet behaves like `/roll` (no Veil spikes); moves do apply them.
 - 2026-12-07: Sheet hardening: changes from a sheet are posted publicly even from a private sheet (as `/stat` does), with Undo for numbers. The bot doesn't police XP or levels (the GM's call); visibility is the safeguard. `/move` stays one step (look up and roll) as the quick path; the sheet is the browse-then-roll path.
 - 2026-12-07: Notes are private everywhere (only your own private sheet shows them; `/notes` replies are private; sharing is explicit with `list share:True`). Gear stays public.
+- 2026-12-07: Sheet relation controls: one "<Relation> ±" button per relation, after the stat Change buttons; if it would start a row of its own it joins the bottom row instead (Urban Shadows was at Discord's 40-component limit). A sheet that still goes over drops dividers from the bottom up. Rolling with a relation is marked per move in the YAML (`with: hx`) rather than offered on every move, so the menu only appears where the rules say "roll+Hx". The Veil's Refute (rolling with the Giri someone has _on you_) isn't covered: the bot only stores your Giri on others. Monsterhearts Strings stay `rollable` for `/move with:`, though by the rules a spent String gives +1 rather than adding the count; no move has `with: strings`, so the sheet doesn't offer it.

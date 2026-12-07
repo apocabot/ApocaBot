@@ -147,11 +147,11 @@ export async function choose(who: Who, customId: string, values: string[], messa
   return handleInteraction(interaction as any, appEnv(), effects);
 }
 
-/** Submit a modal as Discord sends it: Label components wrapping text inputs. */
+/** Submit a modal as Discord sends it: Label components wrapping text inputs (or menus, for arrays). */
 export async function submit(
   who: Who,
   customId: string,
-  values: Record<string, string>,
+  values: Record<string, string | string[]>,
   message?: object,
 ): Promise<any> {
   const interaction = {
@@ -161,7 +161,7 @@ export async function submit(
       custom_id: customId,
       components: Object.entries(values).map(([id, value]) => ({
         type: 18,
-        component: { type: 4, custom_id: id, value },
+        component: Array.isArray(value) ? { type: 3, custom_id: id, values: value } : { type: 4, custom_id: id, value },
       })),
     },
     ...(message ? { message: { id: 'm1', ...message } } : {}),

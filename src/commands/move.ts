@@ -177,7 +177,9 @@ export async function runMove(interaction: APIInteraction, env: AppEnv, rng: Rng
       stats: character?.stats,
       chosenStat: req.stat,
       bonus: req.bonus,
-      extras: req.with ? [withBonus(game, character, req.with)] : [],
+      extras: req.with
+        ? [withBonus(game, character, req.with, found.kind === 'game' ? found.move.with : undefined)]
+        : [],
       features: character?.features,
     };
     result =
@@ -265,11 +267,16 @@ async function statPicker(interaction: APIInteraction, env: AppEnv, req: MoveReq
 const escapeField = (s: string) => s.replace(/%/g, '%25').replace(/\|/g, '%7C');
 const unescapeField = (s: string) => s.replace(/%7C/g, '|').replace(/%25/g, '%');
 
-/** The value of a rollable relation (Hx, Strings, Links, Giri) with someone, as a roll term. */
-function withBonus(game: Game, character: Character | null, name: string) {
+/**
+ * The value of a rollable relation (Hx, Strings, Links, Giri) with someone, as a roll term. A move
+ * with `with:` in the YAML looks in that relation first.
+ */
+function withBonus(game: Game, character: Character | null, name: string, prefer?: string) {
   if (!character)
     throw new NoCharacterError('You need a character to roll with someone. Create one with `/character new`.');
-  const rollable = game.relations.filter((r) => r.rollable);
+  const rollable = game.relations
+    .filter((r) => r.rollable)
+    .sort((a, b) => Number(b.id === prefer) - Number(a.id === prefer));
   if (!rollable.length) throw new UserError(`${game.name} has nothing to roll with someone.`);
   for (const r of rollable) {
     for (const side of Object.keys(character.features.relations?.[r.id] ?? {})) {

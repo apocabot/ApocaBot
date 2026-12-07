@@ -170,6 +170,118 @@ describe('the interactive sheet', () => {
     expect(textOf(await click(who, control(mine, /^Refresh$/), { flags: 32768 | 64 }))).toContain('Keeler');
   });
 
+  it('changes relations through a form, marks EXP when Hx wraps, and undoes both (Apocalypse World)', async () => {
+    const who = await tableWithCharacter('apocalypse-world');
+    const sheet = await run(who, 'character', 'show');
+    takeFollowUps();
+    const form = await click(who, control(sheet, /^Hx ±$/));
+    expect(form.type).toBe(MODAL);
+    expect(form.data.title).toBe('Change Hx');
+    expect(form.data.components.map((c: any) => c.component.custom_id)).toEqual(['who', 'amount', 'note']);
+
+    const added = await submit(who, form.data.custom_id, { who: 'Lucky', amount: '+2', note: 'saved my life' });
+    expect(added.type).toBe(UPDATE);
+    expect(textOf(added)).toContain('**Hx:** Lucky +2');
+    const [post] = takeFollowUps();
+    expect(post.flags).toBeUndefined();
+    expect(post.embeds[0].description).toBe('**Hx with Lucky:** — → +2\n*saved my life*');
+    const firstUndo = post.components[0].components[0].custom_id;
+
+    // +4 wraps to +1 and marks EXP, all on the first (struck-through) line.
+    await submit(who, form.data.custom_id, { who: 'lucky', amount: '+2' });
+    const [wrap] = takeFollowUps();
+    expect(wrap.embeds[0].description).toMatch(/^\*\*Hx with Lucky:\*\* \+2 → \+1 · It reached \+4.* · .*EXP.*1/);
+    expect(textOf(await run(who, 'character', 'show'))).toMatch(/\*\*EXP\*\* 1/);
+
+    // The first change can't be undone now; the wrap can, and takes the EXP back too.
+    expect(textOf(await click(who, firstUndo))).toMatch(/has changed since/);
+    const undone = await click(who, wrap.components[0].components[0].custom_id, { embeds: [wrap.embeds[0]] });
+    expect(undone.data.embeds[0].description).toMatch(/^~~.*~~ · undone$/);
+    const after = textOf(await run(who, 'character', 'show'));
+    expect(after).toContain('**Hx:** Lucky +2');
+    expect(after).toMatch(/\*\*EXP\*\* 0/);
+
+    // Set, refuse a bare number, take the name off; undo puts it back.
+    expect(textOf(await submit(who, form.data.custom_id, { who: 'Lucky', amount: '=-1' }))).toContain('Lucky -1');
+    expect(textOf(await submit(who, form.data.custom_id, { who: 'Lucky', amount: '2' }))).toMatch(
+      /Write `\+2` or `-2`/,
+    );
+    takeFollowUps();
+    expect(textOf(await submit(who, form.data.custom_id, { who: 'Lucky', amount: 'x' }))).not.toContain('Hx:');
+    const [removed] = takeFollowUps();
+    expect(removed.embeds[0].description).toBe('Removed Lucky from your Hx.');
+    await click(who, removed.components[0].components[0].custom_id);
+    expect(textOf(await run(who, 'character', 'show'))).toContain('**Hx:** Lucky -1');
+    // Same as /hx: the command and the sheet share one list.
+    await run(who, 'hx', 'add', { name: 'Lucky', amount: 1 });
+    expect(textOf(await run(who, 'character', 'show'))).toContain('**Hx:** Lucky 0');
+  });
+
+  it('changes sided and on/off relations, and posts what spending Strings does', async () => {
+    // Urban Shadows: Debts ± sits on the bottom row (its Change rows are full), with a side menu.
+    const us = await tableWithCharacter('urban-shadows');
+    const usSheet = await run(us, 'character', 'show');
+    const rows = componentsOf(usSheet).filter((c) => c.type === 1);
+    expect(rows.at(-1).components.map((c: any) => c.label)).toEqual([
+      'Edit gear',
+      'Edit notes',
+      'Debts ±',
+      'Edit sheet',
+      'Refresh',
+    ]);
+    const debts = await click(us, control(usSheet, /^Debts ±$/));
+    expect(debts.data.components[1].component.options.map((o: any) => o.label)).toEqual(['Owes you', 'You owe']);
+    expect(
+      textOf(await submit(us, debts.data.custom_id, { who: 'Marcus', side: ['you_owe'], amount: '+2' })),
+    ).toContain('**Debts (You owe):** Marcus (2)');
+    expect(textOf(await submit(us, debts.data.custom_id, { who: 'Marcus', side: [], amount: '+1' }))).toMatch(
+      /Pick a side/,
+    );
+
+    // Masks: Influence is on or off, chosen from a menu.
+    const masks = await tableWithCharacter('masks');
+    const influence = await click(masks, control(await run(masks, 'character', 'show'), /^Influence ±$/));
+    const amount = influence.data.components.find((c: any) => c.component.custom_id === 'amount').component;
+    expect(amount.options.map((o: any) => o.value)).toEqual(['add', 'remove']);
+    expect(
+      textOf(await submit(masks, influence.data.custom_id, { who: 'Nova', side: ['over_you'], amount: ['add'] })),
+    ).toContain('**Influence (Has influence over you):** Nova');
+
+    // Monsterhearts: spending a String posts the choices.
+    const mh = await tableWithCharacter('monsterhearts');
+    const strings = await click(mh, control(await run(mh, 'character', 'show'), /^Strings ±$/));
+    await submit(mh, strings.data.custom_id, { who: 'Jess', amount: '+2' });
+    takeFollowUps();
+    expect(textOf(await submit(mh, strings.data.custom_id, { who: 'Jess', amount: '-1' }))).toContain(
+      '**Strings:** Jess (1)',
+    );
+    expect(takeFollowUps()[0].embeds[0].description).toMatch(/2 → 1\n\nWhen you spend a String/);
+  });
+
+  it('rolls help or interfere with a name from the move’s menu (+Hx)', async () => {
+    const who = await tableWithCharacter('apocalypse-world');
+    const sheet = await run(who, 'character', 'show');
+    const basic = componentsOf(sheet).find((c) => c.placeholder === 'Basic Moves…');
+    expect(basic.options.find((o: any) => o.value === 'help-or-interfere').description).toBe('Roll +Hx');
+    // No one on the list yet: just Roll.
+    const empty = await choose(who, control(sheet, /^Basic Moves/), ['help-or-interfere']);
+    expect(componentsOf(empty).some((c) => c.label === 'Roll +Hx')).toBe(true);
+
+    const form = await click(who, control(sheet, /^Hx ±$/));
+    await submit(who, form.data.custom_id, { who: 'Lucky', amount: '+2' });
+    const opened = await choose(who, control(sheet, /^Basic Moves/), ['help-or-interfere']);
+    const menu = componentsOf(opened).find((c) => /^Roll Help or Interfere with/.test(c.placeholder ?? ''));
+    expect(menu.options).toEqual([{ label: 'Lucky (Hx +2)', value: 'Lucky' }]);
+    const plus = await click(who, control(opened, /^Bonus \+1$/));
+    takeFollowUps();
+    await choose(who, control(plus, /^Roll Help or Interfere with/), ['Lucky']);
+    expect(takeFollowUps()[0].embeds[0].description).toMatch(
+      /\+ 1 \+ Hx with Lucky \(2\) = |Hx with Lucky \(2\) \+ 1 = /,
+    );
+    await click(who, control(opened, /^Roll \(no Hx\)$/));
+    expect(takeFollowUps()[0].embeds[0].description).not.toMatch(/Hx with Lucky/);
+  });
+
   it('adds a bonus to an opened move’s roll', async () => {
     const { who, sheet } = await dwSheet();
     const opened = await choose(who, control(sheet, /^Basic Moves/), ['hack-and-slash']);

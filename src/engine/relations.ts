@@ -151,6 +151,24 @@ export function removeEntry(
   return { state, name: entry.name };
 }
 
+/**
+ * Puts an entry back as it was (Undo): `value` undefined removes it. No bounds or wrapping, since
+ * the value was valid before.
+ */
+export function restoreEntry(
+  current: RelationState | undefined,
+  side: string,
+  name: string,
+  value: number | undefined,
+): RelationState {
+  const key = relationKey(name);
+  const state = clone(current);
+  const list = (state[side] ??= {});
+  if (value === undefined) delete list[key];
+  else list[key] = { name: list[key]?.name ?? name.trim(), value };
+  return state;
+}
+
 export function entries(current: RelationState | undefined, side: string): RelationEntry[] {
   return Object.values(current?.[side] ?? {}).sort((a, b) => a.name.localeCompare(b.name));
 }

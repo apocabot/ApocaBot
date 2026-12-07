@@ -271,6 +271,7 @@ moves:
     category: giri-and-peripheral
     text: When you name someone who you have Giri on in order to get something you want, roll + the Giri you have on them (choose them with /move's with option).
     roll: plain
+    with: giri
     outcomes:
       hit: On a 10+, their name is enough to get you what you need and the Giri is still owed you.
       partial: On a 7–9, in order for you to get what you want the debt might be considered settled if word gets back to them. The MC will tell you how much Giri is settled if it does.

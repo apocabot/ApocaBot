@@ -236,6 +236,7 @@ moves:
     category: basic
     text: To help another player's character, ask their player what you can do to help, and roll+Hx (your Hx with them).
     roll: plain
+    with: hx
     outcomes:
       hit: |-
         On a 10+, they get +1 Hx with you on their sheet, and the MC chooses the most suitable:
@@ -274,6 +275,7 @@ moves:
     category: basic
     text: To interrupt another player's character, roll+Hx (your Hx with them). *(You can't interrupt someone who's interrupting you.)*
     roll: plain
+    with: hx
     outcomes:
       hit: |-
         On a 10+, you take +1 forward against them, and the MC chooses the most suitable:

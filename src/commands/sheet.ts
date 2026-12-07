@@ -6,6 +6,8 @@
  *   modifier stats      -> "Roll a stat" select
  *   counters/tracks/clocks (character and shared) -> a "Change" button per stat, which opens a
  *                          form for the amount; the change is posted publicly with an Undo button
+ *   relations (Hx, Strings, Debts...) -> the same, with a name (and a side) in the form; moves
+ *                          with `with:` (help or interfere +Hx) roll with a name from a menu
  *   die stats           -> a "Roll <die>" button
  *   checks with choices -> a multi-select; free-text checks -> "Add condition" + a clear select
  *   basic moves, custom moves -> one select each; a chosen move opens in the sheet with a Roll
@@ -35,16 +37,28 @@ import {
   type APIStringSelectComponent,
 } from 'discord-api-types/v10';
 import { getCampaignState, updateCampaignState, type CampaignState } from '../db/campaigns.js';
-import { getCharacter, updateCharacter, type Character } from '../db/characters.js';
+import { getCharacter, listCharacters, updateCharacter, type Character } from '../db/characters.js';
 import { listCustomMoves } from '../db/customMoves.js';
 import { listItems, MAX_ITEMS, replaceItems, type Item, type ItemKind } from '../db/items.js';
-import { buttonRow, CUSTOM_ID_MAX, customId, modal, modalValues } from '../discord/components.js';
+import { buttonRow, CUSTOM_ID_MAX, customId, modal, modalValues, type ModalField } from '../discord/components.js';
 import type { Effects } from '../discord/followup.js';
 import { userId } from '../discord/options.js';
 import { EMBED_COLOR, ephemeral, reply } from '../discord/util.js';
 import { cryptoRng, type Rng } from '../engine/dice.js';
 import type { CustomMove } from '../engine/moves.js';
-import { entries, formatEntry, NO_SIDE, sideLabel, type RelationState } from '../engine/relations.js';
+import {
+  entries,
+  findEntry,
+  formatEntry,
+  MAX_NAME,
+  NO_SIDE,
+  relationKey,
+  restoreEntry,
+  sideLabel,
+  sideOf,
+  type RelationEntry,
+  type RelationState,
+} from '../engine/relations.js';
 import {
   applySet,
   applyShift,
@@ -64,10 +78,11 @@ import {
 import { spikeMarker } from '../engine/spikes.js';
 import type { AppEnv } from '../env.js';
 import { UserError } from '../errors.js';
-import { choosableStats, matchStat, type Game, type Move, type Stat } from '../games/index.js';
+import { choosableStats, matchStat, type Game, type Move, type Relation, type Stat } from '../games/index.js';
 import { requireTable, type Table } from './context.js';
 import { renderItems } from './items.js';
 import { CUSTOM, runMove } from './move.js';
+import { changeRelation, type RelationOp } from './relations.js';
 import { runRoll } from './roll.js';
 
 const NAME = 'character';
@@ -118,7 +133,7 @@ export async function loadSheet(env: AppEnv, table: Table, ownerId: string): Pro
 
 /** The sheet's message body: Components V2, so no content or embeds. */
 export function sheetMessage(data: SheetData, options: SheetOptions): APIInteractionResponseCallbackData {
-  const components = sheetComponents(data, options);
+  const components = fitComponents(sheetComponents(data, options));
   // Discord rejects a whole message if two components share a custom_id.
   const ids = components
     .flatMap((c) => (c.type === ComponentType.ActionRow ? c.components : []))
@@ -141,6 +156,13 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
   const id = (action: string, ...args: string[]) =>
     customId(NAME, action, [owner, String(table.campaign.id), ...args].join('|'));
   const out: APIComponentInContainer[] = [];
+  const freeText = game.stats.find((s): s is Checks => s.type === 'checks' && !s.choices);
+  // The last row: list editing, then Refresh. Relation buttons may join it (below).
+  const bottom = [
+    button('Edit gear', id('items', 'gear')),
+    button('Edit notes', id('items', 'note')),
+    ...(freeText ? [button(`Add ${singular(freeText.label)}`, id('add', 'check', freeText.id))] : []),
+  ];
 
   // Header and stats
   // The time makes a pinned or older copy's age obvious (it only redraws when clicked).
@@ -180,14 +202,15 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
     // not a menu: a menu that opens a form stays stuck on its choice if the form is cancelled.
     const buttons: APIButtonComponent[] = [];
     const adjustable = (s: Stat) => s.type !== 'die' && s.type !== 'checks';
-    for (const [stats, where] of [
-      [game.stats, 'c'],
-      [game.campaign_stats, 's'],
-    ] as const) {
-      for (const s of stats.filter(adjustable)) {
-        buttons.push(button(`${s.label} ±`, id('chg', where, s.id)));
-      }
-    }
+    for (const s of game.stats.filter(adjustable)) buttons.push(button(`${s.label} ±`, id('chg', 'c', s.id)));
+    for (const s of game.campaign_stats.filter(adjustable)) buttons.push(button(`${s.label} ±`, id('chg', 's', s.id)));
+    // Relations (Hx ±) come last. If they'd start a row of their own, they go on the bottom row
+    // when it has room: messages are limited to 40 components, and Urban Shadows is at 40.
+    const relations = game.relations.map((r) => button(`${r.label} ±`, id('rel', r.id)));
+    const tail = (buttons.length + relations.length) % 5;
+    const moved = tail && tail <= relations.length && bottom.length + tail + 2 <= 5 ? tail : 0;
+    buttons.push(...relations.slice(0, relations.length - moved));
+    bottom.push(...relations.slice(relations.length - moved));
     for (let i = 0; i < buttons.length; i += 5) out.push(row(...buttons.slice(i, i + 5)));
 
     // Conditions and other boxes.
@@ -274,18 +297,7 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
     out.push(text(lists.join('\n\n')));
   }
 
-  if (options.interactive) {
-    const freeText = game.stats.find((s): s is Checks => s.type === 'checks' && !s.choices);
-    out.push(
-      row(
-        button('Edit gear', id('items', 'gear')),
-        button('Edit notes', id('items', 'note')),
-        ...(freeText ? [button(`Add ${singular(freeText.label)}`, id('add', 'check', freeText.id))] : []),
-        button('Edit sheet', id('edit')),
-        button('Refresh', id('sheet')),
-      ),
-    );
-  }
+  if (options.interactive) out.push(row(...bottom, button('Edit sheet', id('edit')), button('Refresh', id('sheet'))));
   return out;
 }
 
@@ -327,6 +339,22 @@ function movePanel(
     ];
   }
   const how = move ? rollHint(game, move) : `Roll ${custom!.roll}`;
+  // Help or interfere (+Hx) and the like: a menu of the people on the list, or roll without anyone.
+  const relation = move?.with ? game.relations.find((r) => r.id === move.with) : undefined;
+  const people = relation ? rollableWith(relation, data.character.features.relations?.[relation.id]) : [];
+  if (relation && people.length) {
+    return [
+      shown,
+      row(
+        select(
+          id('rollw', ref, b),
+          `Roll ${name} with…${withBonus}`,
+          people.map((e) => ({ label: `${e.name} (${relation.label} ${signed(e.value)})`, value: e.name })),
+        ),
+      ),
+      row(button(`Roll (no ${relation.label})`, id('roll', ref, b)), ...bonusButtons, close),
+    ];
+  }
   return [shown, row(button(`${how}${withBonus}`, id('roll', ref, b), ButtonStyle.Primary), ...bonusButtons, close)];
 }
 
@@ -344,10 +372,21 @@ export function renderRelations(game: Game, state: Record<string, RelationState>
     .join('\n');
 }
 
+/** The names a move with `with:` can roll with, one per name (at most a menu's worth). */
+function rollableWith(relation: Relation, state: RelationState | undefined): RelationEntry[] {
+  const seen = new Set<string>();
+  return (relation.sides?.map((s) => s.id) ?? [NO_SIDE])
+    .flatMap((side) => entries(state, side))
+    .filter((e) => !seen.has(relationKey(e.name)) && !!seen.add(relationKey(e.name)))
+    .map((e) => ({ ...e, name: e.name.slice(0, 100) }))
+    .slice(0, MAX_OPTIONS);
+}
+
 function rollHint(game: Game, move: Move): string {
   const roll = move.roll;
   if (!roll) return 'Read the move';
-  if (roll === 'plain') return 'Roll 2d6';
+  if (roll === 'plain')
+    return move.with ? `Roll +${game.relations.find((r) => r.id === move.with)?.label}` : 'Roll 2d6';
   if (roll === 'choose' || (typeof roll === 'object' && 'choose' in roll)) return 'Roll + a stat you choose';
   if (typeof roll === 'object' && 'dice' in roll) return 'Roll dice';
   const statId = typeof roll === 'object' ? roll.count : roll;
@@ -454,8 +493,21 @@ export async function sheetComponent(
       return update(click);
     }
 
+    case 'rollw': {
+      // the opened move's "with…" menu (help or interfere +Hx); a2 is the bonus
+      const bonus = Number(a2) || 0;
+      post(
+        click,
+        await runMove(interaction, env, rng, { ref: a1, with: values[0], bonus: bonus ? signed(bonus) : undefined }),
+      );
+      return update(click);
+    }
+
     case 'bonus':
       return update(click, a1, Number(a2) || 0);
+
+    case 'rel':
+      return relationForm(click, relationOf(game, a1));
 
     case 'die': {
       const stat = game.stats.find((s) => s.id === a1);
@@ -606,6 +658,7 @@ export async function sheetModal(
   const click = await start(interaction, env, payload, effects, cryptoRng);
   if (!('args' in click)) return click;
   if (action === 'chg') return changeNumber(click);
+  if (action === 'rel') return changeRelationFromSheet(click);
   if (action === 'items') return saveItems(click);
   const { game, campaign } = click.table;
   const [, statId = ''] = click.args;
@@ -706,6 +759,126 @@ async function saveItems(click: Click): Promise<APIInteractionResponse> {
   return update(click);
 }
 
+// --- Relations (Hx, Strings, Debts...) ----------------------------------------------------------
+
+function relationOf(game: Game, id: string): Relation {
+  const relation = game.relations.find((r) => r.id === id);
+  if (!relation) throw new UserError(`${game.name} has no \`${id}\` to change.`);
+  return relation;
+}
+
+/** The Change form for a relation: who, which way (Debts), how much, and a note. */
+async function relationForm(click: Click, relation: Relation): Promise<APIInteractionResponse> {
+  const { campaign } = click.table;
+  const all = await listCharacters(click.env.DB, campaign.id);
+  const mine = all.find((c) => c.user_id === click.owner);
+  const state = mine?.features.relations?.[relation.id];
+  const listed = (relation.sides?.map((s) => s.id) ?? [NO_SIDE]).flatMap((side) => entries(state, side));
+  const others = all.filter((c) => c.user_id !== click.owner && c.name).map((c) => c.name);
+  const known = [...new Set([...listed.map((e) => e.name), ...others])];
+  const fields: ModalField[] = [
+    {
+      id: 'who',
+      label: 'Who',
+      description: known.length ? `For example: ${known.join(', ')}` : 'A character, PC or NPC.',
+      required: true,
+      maxLength: MAX_NAME,
+    },
+  ];
+  if (relation.sides) {
+    fields.push({
+      id: 'side',
+      label: 'Which way',
+      required: true,
+      options: relation.sides.map((s) => ({ label: s.label, value: s.id })),
+    });
+  }
+  if (relation.kind === 'flag') {
+    fields.push({
+      id: 'amount',
+      label: 'Add or remove',
+      required: true,
+      value: 'add',
+      options: [
+        { label: 'Add', value: 'add' },
+        { label: 'Remove', value: 'remove' },
+      ],
+    });
+  } else {
+    fields.push({
+      id: 'amount',
+      label: 'Amount',
+      description:
+        relation.kind === 'count'
+          ? 'Gain or spend with a sign (+1, -1), set with = (=2), or x to take the name off.'
+          : 'Add or subtract with a sign (+1, -1), set with = (=2), or x to take the name off.',
+      placeholder: '+1',
+      required: true,
+      maxLength: 10,
+    });
+  }
+  fields.push({ id: 'note', label: 'Note (optional)', description: 'Shown with the change.', maxLength: 100 });
+  return modal(clickId(click, 'rel', relation.id), `Change ${relation.label}`, fields);
+}
+
+/** Reads the relation form's amount: +1/-1 shift, =2 sets, x removes. A bare number is refused. */
+function parseRelationOp(relation: Relation, typed: string): RelationOp {
+  const t = typed.replace(/\s+/g, '').toLowerCase();
+  if (relation.kind === 'flag') {
+    if (t === 'add' || t === '+') return { kind: 'shift', by: 1 };
+    if (t === 'remove' || t === '-') return { kind: 'shift', by: -1 };
+    throw new UserError('Choose Add or Remove.');
+  }
+  if (t === 'x' || t === 'remove') return { kind: 'remove' };
+  const m = /^(=)?([+-]?\d{1,3})$/.exec(t);
+  if (m && m[1]) return { kind: 'set', value: Number(m[2]) };
+  if (m && /^[+-]/.test(m[2]!)) return { kind: 'shift', by: Number(m[2]) };
+  const n = m ? m[2] : '1';
+  throw new UserError(
+    `Write \`+${n}\` or \`-${n}\` to add or subtract, \`=${n}\` to set your ${relation.label}, or \`x\` to take the name off.`,
+  );
+}
+
+/** Saves the relation form and posts the change (with Undo), like /hx does. */
+async function changeRelationFromSheet(click: Click): Promise<APIInteractionResponse> {
+  const { game, campaign } = click.table;
+  const relation = relationOf(game, click.args[0] ?? '');
+  const form = modalValues((click.interaction as APIModalSubmitInteraction).data);
+  const who = form.get('who') ?? '';
+  const side = sideOf(relation, form.get('side') || undefined);
+  const op = parseRelationOp(relation, form.get('amount') ?? '');
+  const note = cleanNote(form.get('note') ?? '');
+  const updated = await updateCharacter(click.env.DB, campaign.id, click.owner, (c) => {
+    const done = changeRelation(game, relation, c, side, who, op);
+    return { stats: done.stats, features: done.features, result: done };
+  });
+  if (!updated) throw new UserError("This character doesn't exist any more.");
+  const { line, mark, name, before, after, spendText } = updated.result;
+  if (before !== after || mark) {
+    // The first line is struck through on Undo, so keep the whole change on it.
+    const first = [
+      line.replace(/\n/g, ' · '),
+      ...(mark ? [describeChange(game, mark, updated.before.stats, updated.after.stats)] : []),
+    ].join(' · ');
+    const markArg = mark ? `${mark.stat.id}:${String(mark.from)}:${String(mark.to)}` : '';
+    log(
+      click,
+      updated.after.name,
+      [first, note ? `*${note}*` : '', spendText ? `\n${spendText}` : ''].filter(Boolean).join('\n'),
+      undoRow(click, 'r', relation.id, side, String(before ?? ''), String(after ?? ''), markArg, name),
+    );
+  }
+  return update(click);
+}
+
+/** A form's note, without characters that would break the posted message's formatting. */
+function cleanNote(note: string): string {
+  return note
+    .replace(/[*_~`|\n]/g, '')
+    .trim()
+    .slice(0, 100);
+}
+
 // --- Changing numbers --------------------------------------------------------------------------
 
 /** A number stat on the character ("c") or shared by the table ("s"), with its current values. Dice and checks aren't numbers. */
@@ -740,10 +913,7 @@ async function changeNumber(click: Click): Promise<APIInteractionResponse> {
   const { stat, scope } = await numberStat(click, where, statId);
   const form = modalValues((click.interaction as APIModalSubmitInteraction).data);
   const typed = (form.get('amount') ?? '').trim();
-  const note = (form.get('note') ?? '')
-    .replace(/[*_~`|\n]/g, '')
-    .trim()
-    .slice(0, 100);
+  const note = cleanNote(form.get('note') ?? '');
   const wanted = parseWanted(scope, stat, typed, where === 'c');
   const apply = (values: StatValues) => {
     let next = values;
@@ -840,20 +1010,20 @@ function undoRow(click: Click, kind: string, ...args: string[]) {
  * Undo on a posted change. Puts things back only if nothing has changed them since:
  *   n|<where>|<stat>:<from>:<to>,...   numbers
  *   k|<stat>|<marked ids>|<cleared ids>  fixed-choice checks (ids joined with ".")
+ *   r|<relation>|<side>|<from>|<to>|<marked stat>:<from>:<to>|<name>  relations (Hx with Lucky)
  */
 async function undo(click: Click): Promise<APIInteractionResponse> {
   const { game, campaign } = click.table;
   const [kind = '', a = '', b = '', c = ''] = click.args;
   const changed = 'That has changed since, so I left it alone. Change it from your sheet.';
+  const bad = () => new UserError("That change can't be undone.");
 
   if (kind === 'n') {
     const scope: Scope = a === 's' ? campaignScope(game) : game;
     const items = b.split(',').map((x) => {
       const [id = '', from, to] = x.split(':');
       const stat = scope.stats.find((s) => s.id === id);
-      if (!stat || !Number.isInteger(Number(from)) || !Number.isInteger(Number(to))) {
-        throw new UserError("That change can't be undone.");
-      }
+      if (!stat || !Number.isInteger(Number(from)) || !Number.isInteger(Number(to))) throw bad();
       return { stat, from: Number(from), to: Number(to) };
     });
     const revert = (values: StatValues) => {
@@ -890,8 +1060,30 @@ async function undo(click: Click): Promise<APIInteractionResponse> {
         .filter((i) => (current.includes(i) && !marked.includes(i)) || cleared.includes(i));
       return { stats: { ...ch.stats, [stat.id]: next }, result: null };
     });
+  } else if (kind === 'r') {
+    // r|<relation>|<side>|<from>|<to>|<stat>:<from>:<to>|<name> (empty values: not on the list)
+    const [, , , from = '', to = '', marked = '', ...nameParts] = click.args;
+    const relation = relationOf(game, a);
+    const name = nameParts.join('|');
+    const num = (v: string) => (v === '' ? undefined : Number(v));
+    const [markId = '', markFrom = '', markTo = ''] = marked.split(':');
+    const markStat = markId ? game.stats.find((s) => s.id === markId) : undefined;
+    if (!name || [from, to].some((v) => v !== '' && !Number.isInteger(Number(v))) || (markId && !markStat)) throw bad();
+    await updateCharacter(click.env.DB, campaign.id, click.owner, (ch) => {
+      const current = ch.features.relations?.[relation.id];
+      if (findEntry(current, b, name)?.value !== num(to)) throw new UserError(changed);
+      if (markStat && statValue(game, ch.stats, markStat.id) !== Number(markTo)) throw new UserError(changed);
+      return {
+        stats: markStat ? applySet(game, ch.stats, [{ token: markStat.id, value: markFrom }]).values : ch.stats,
+        features: {
+          ...ch.features,
+          relations: { ...ch.features.relations, [relation.id]: restoreEntry(current, b, name, num(from)) },
+        },
+        result: null,
+      };
+    });
   } else {
-    throw new UserError("That change can't be undone.");
+    throw bad();
   }
   // Strike through the posted change and drop its button.
   const embed = (click.interaction as APIMessageComponentInteraction).message.embeds[0];
@@ -930,6 +1122,31 @@ function shownDefaults(interaction: APIMessageComponentInteraction): string[] | 
   };
   (interaction.message?.components ?? []).forEach(visit);
   return found;
+}
+
+/** Discord allows 40 components in a message, nested ones and the container included. */
+const MAX_COMPONENTS = 40;
+/**
+ * A busy sheet (Urban Shadows with a choose-a-stat move open) can go over the component limit by a
+ * little: drop dividers, from the bottom up, until it fits. Throws if that isn't enough.
+ */
+function fitComponents(components: APIComponentInContainer[]): APIComponentInContainer[] {
+  const count = (list: APIComponentInContainer[]) =>
+    1 +
+    list.reduce(
+      (n, c) =>
+        n +
+        1 +
+        (c.type === ComponentType.ActionRow ? c.components.length : 0) +
+        (c.type === ComponentType.Section ? c.components.length + 1 : 0),
+      0,
+    );
+  const out = [...components];
+  for (let i = out.length - 1; count(out) > MAX_COMPONENTS && i >= 0; i--) {
+    if (out[i]!.type === ComponentType.Separator) out.splice(i, 1);
+  }
+  if (count(out) > MAX_COMPONENTS) throw new Error(`a sheet has ${count(out)} components (at most ${MAX_COMPONENTS})`);
+  return out;
 }
 
 /**

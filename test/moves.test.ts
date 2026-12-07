@@ -118,6 +118,15 @@ describe('GameSchema', () => {
     expect(issues((g) => delete g.moves[0].outcomes)).toContain(
       'a move that rolls 2d6 needs outcomes (hit, partial, miss)',
     ));
+  it('checks the relation a move rolls with', () => {
+    expect(issues((g) => (g.moves[0].with = 'hx'))).toContain('no relation with id "hx"');
+    const rel = (rollable: boolean) => (g: any) => {
+      g.relations = [{ id: 'hx', label: 'Hx', description: 'Hx', kind: 'number', rollable }];
+      g.moves[0].with = 'hx';
+    };
+    expect(issues(rel(false))).toContain('relation "hx" needs rollable: true');
+    expect(issues(rel(true))).toEqual([]);
+  });
   it('rejects unknown categories', () =>
     expect(issues((g) => (g.moves[0].category = 'x'))).toContain('no category with id "x"'));
   it('rejects unknown choose groups', () =>

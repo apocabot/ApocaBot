@@ -42,9 +42,11 @@ export interface ModalField {
   placeholder?: string;
   required?: boolean;
   maxLength?: number;
+  /** Makes the field a menu of these choices instead of a text input (`value` picks the default). */
+  options?: { label: string; value: string; description?: string }[];
 }
 
-/** A modal of up to 5 labelled text inputs. */
+/** A modal of up to 5 labelled text inputs or menus. */
 export function modal(id: string, title: string, fields: ModalField[]): APIModalInteractionResponse {
   return {
     type: InteractionResponseType.Modal,
@@ -55,28 +57,52 @@ export function modal(id: string, title: string, fields: ModalField[]): APIModal
         type: ComponentType.Label,
         label: f.label.slice(0, 45),
         ...(f.description ? { description: f.description.slice(0, 100) } : {}),
-        component: {
-          type: ComponentType.TextInput,
-          custom_id: f.id,
-          style: f.paragraph ? TextInputStyle.Paragraph : TextInputStyle.Short,
-          required: f.required ?? false,
-          ...(f.value ? { value: f.value.slice(0, f.maxLength ?? 4000) } : {}),
-          ...(f.placeholder ? { placeholder: f.placeholder.slice(0, 100) } : {}),
-          ...(f.maxLength ? { max_length: f.maxLength } : {}),
-        },
+        component: f.options
+          ? {
+              type: ComponentType.StringSelect,
+              custom_id: f.id,
+              required: f.required ?? false,
+              options: f.options.slice(0, 25).map((o) => ({
+                label: o.label.slice(0, 100),
+                value: o.value,
+                ...(o.description ? { description: o.description.slice(0, 100) } : {}),
+                ...(o.value === f.value ? { default: true } : {}),
+              })),
+            }
+          : {
+              type: ComponentType.TextInput,
+              custom_id: f.id,
+              style: f.paragraph ? TextInputStyle.Paragraph : TextInputStyle.Short,
+              required: f.required ?? false,
+              ...(f.value ? { value: f.value.slice(0, f.maxLength ?? 4000) } : {}),
+              ...(f.placeholder ? { placeholder: f.placeholder.slice(0, 100) } : {}),
+              ...(f.maxLength ? { max_length: f.maxLength } : {}),
+            },
       })),
     },
   };
 }
 
-/** Text input values from a submitted modal, keyed by input custom_id (labels or legacy rows). */
+/**
+ * Values from a submitted modal, keyed by component custom_id (labels or legacy rows). A menu gives
+ * its first chosen value ('' if none).
+ */
 export function modalValues(data: APIModalSubmission): Map<string, string> {
   const values = new Map<string, string>();
   const visit = (c: unknown) => {
     if (!c || typeof c !== 'object') return;
-    const o = c as { type?: number; custom_id?: string; value?: unknown; component?: unknown; components?: unknown[] };
+    const o = c as {
+      type?: number;
+      custom_id?: string;
+      value?: unknown;
+      values?: unknown;
+      component?: unknown;
+      components?: unknown[];
+    };
     if (o.type === ComponentType.TextInput && o.custom_id && typeof o.value === 'string')
       values.set(o.custom_id, o.value);
+    if (o.type === ComponentType.StringSelect && o.custom_id && Array.isArray(o.values))
+      values.set(o.custom_id, String(o.values[0] ?? ''));
     if (o.component) visit(o.component);
     o.components?.forEach(visit);
   };
