@@ -164,23 +164,13 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
             mods.slice(0, MAX_OPTIONS).map((s) => ({ label: `+${s.label}`, value: s.id })),
           ),
         ),
-        // Rolled stats change less often (Dungeon World level-ups), but Masks Labels shift in play.
-        row(
-          select(
-            id('chgmod'),
-            'Change a stat…',
-            mods.slice(0, MAX_OPTIONS).map((s) => ({
-              label: `${s.label} (now ${formatStat(game, s, character.stats)})`,
-              value: s.id,
-            })),
-          ),
-        ),
       );
     }
 
-    // A Change button per number (opens a form for the amount), and a roll button per die.
+    // A Change button per number (opens a form for the amount), and a roll button per die. Buttons,
+    // not a menu: a menu that opens a form stays stuck on its choice if the form is cancelled.
     const buttons: APIButtonComponent[] = [];
-    const adjustable = (s: Stat) => s.type === 'counter' || s.type === 'track' || s.type === 'clock';
+    const adjustable = (s: Stat) => s.type !== 'die' && s.type !== 'checks';
     for (const [stats, where] of [
       [game.stats, 'c'],
       [game.campaign_stats, 's'],
@@ -432,21 +422,16 @@ export async function sheetComponent(
       return update(click);
     }
 
-    case 'chgmod': // "Change a stat…": the same form, for a rolled stat
     case 'chg': {
-      const [where, statId] = action === 'chgmod' ? ['c', values[0] ?? ''] : [a1, a2];
-      const { stat, scope, current } = await numberStat(click, where, statId);
+      const { stat, scope, current } = await numberStat(click, a1, a2);
       return modal(
-        customId(NAME, 'chg', [click.owner, where, statId].join('|')),
+        customId(NAME, 'chg', [click.owner, a1, a2].join('|')),
         `Change ${stat.label} (now ${formatStat(scope, stat, current)})`,
         [
           {
             id: 'amount',
             label: 'Amount',
-            description:
-              stat.type === 'modifier'
-                ? 'Shift it with a sign (+1, -1), or set it with = (=2, =-1).'
-                : 'Add or subtract with a sign (-3, +1), or a plain number to set it (12).',
+            description: 'Add or subtract with a sign (+1, -3), or set it with = (=12, =-1).',
             required: true,
             maxLength: 10,
           },
@@ -617,12 +602,15 @@ async function changeNumber(click: Click): Promise<APIInteractionResponse> {
   const { stat, scope } = await numberStat(click, where, statId);
   const form = modalValues((click.interaction as APIModalSubmitInteraction).data);
   const typed = (form.get('amount') ?? '').replace(/\s+/g, '');
-  // "=-1" sets (the only way to set a negative value); "+1"/"-1" shift; "12" sets.
-  const amount = typed.startsWith('=') ? typed.slice(1) : typed;
-  const setting = typed.startsWith('=') || !/^[+-]/.test(typed);
+  // "+1"/"-3" add or subtract; "=12"/"=-1" set. A bare "1" is refused: it's too easy to mean +1.
+  const setting = typed.startsWith('=');
+  const amount = setting ? typed.slice(1) : typed;
   const note = (form.get('note') ?? '').trim().slice(0, 100);
-  if (!/^[+-]?\d{1,6}$/.test(amount)) {
-    throw new UserError(`Write an amount like \`-3\` or \`+1\`, or \`=12\` (or just \`12\`) to set ${stat.label}.`);
+  if (!(setting ? /^[+-]?\d{1,6}$/ : /^[+-]\d{1,6}$/).test(amount)) {
+    const n = typed.replace(/\D/g, '') || '12';
+    throw new UserError(
+      `${/^\d+$/.test(typed) ? `Did you mean \`+${typed}\` or \`=${typed}\`? ` : ''}Write \`+1\` or \`-3\` to add or subtract, or \`=${n}\` to set ${stat.label}.`,
+    );
   }
   const assignment = [{ token: stat.id, value: amount }];
   const apply = (values: StatValues) =>

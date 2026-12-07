@@ -37,6 +37,12 @@ describe('the interactive sheet', () => {
     const statSelect = all.find((c) => c.placeholder === 'Roll a stat…');
     expect(statSelect.options.map((o: any) => o.value)).toEqual(['str', 'dex', 'con', 'int', 'wis', 'cha']);
     expect(all.filter((c) => c.type === 2).map((c) => c.label)).toEqual([
+      'STR ±',
+      'DEX ±',
+      'CON ±',
+      'INT ±',
+      'WIS ±',
+      'CHA ±',
       'HP ±',
       'Level ±',
       'XP ±',
@@ -129,8 +135,9 @@ describe('the interactive sheet', () => {
     expect(post.embeds[0].description).toMatch(/HP:\*\* 10 → 7\n\*orc axe\*/);
     const undoId = post.components[0].components[0].custom_id;
 
-    expect(textOf(await submit(who, form.data.custom_id, { amount: '12' }))).toContain('**HP:** 12');
-    expect(textOf(await submit(who, form.data.custom_id, { amount: 'lots' }))).toMatch(/Write an amount/);
+    expect(textOf(await submit(who, form.data.custom_id, { amount: '=12' }))).toContain('**HP:** 12');
+    expect(textOf(await submit(who, form.data.custom_id, { amount: 'lots' }))).toMatch(/Write `\+1` or `-3`/);
+    expect(textOf(await submit(who, form.data.custom_id, { amount: '1' }))).toMatch(/Did you mean `\+1` or `=1`\?/);
     takeFollowUps();
 
     // HP changed since, so the first change can't be undone any more.
@@ -149,11 +156,11 @@ describe('the interactive sheet', () => {
     expect(textOf(await click({ ...who, user: 'u2' }, undoId))).toContain("This is **Bramble**'s sheet");
   });
 
-  it('changes rolled stats from a menu: shift with a sign, set with =', async () => {
+  it('changes rolled stats with a button: shift with a sign, set with =', async () => {
     const who = await tableWithCharacter('masks');
     const sheet = await run(who, 'character', 'show');
     takeFollowUps();
-    const form = await choose(who, control(sheet, /^Change a stat/), ['danger']);
+    const form = await click(who, control(sheet, /^Danger ±$/));
     expect(form.type).toBe(MODAL);
     expect(form.data.title).toBe('Change Danger (now 0)');
     expect(form.data.components[1].component.placeholder).toBe("e.g. shifted by someone's Influence");
@@ -162,8 +169,6 @@ describe('the interactive sheet', () => {
     expect(textOf(await submit(who, form.data.custom_id, { amount: '=-2' }))).toMatch(/\*\*Danger\*\* -2/);
     // Labels stop at -2 and +3.
     expect(textOf(await submit(who, form.data.custom_id, { amount: '-1' }))).toMatch(/\*\*Danger\*\* -2/);
-    const menu = componentsOf(await run(who, 'character', 'show')).find((c) => c.placeholder === 'Change a stat…');
-    expect(menu.options[0].label).toBe('Danger (now -2)');
   });
 
   it('rolls a stat or a move for the table and redraws the sheet', async () => {
