@@ -34,7 +34,7 @@ export function makeRollCommand(rng: Rng = cryptoRng): Command {
         {
           type: ApplicationCommandOptionType.String,
           name: 'dice',
-          description: 'e.g. +1, +str, 1d8+2, 2d6-1+1d4',
+          description: 'e.g. +1, +str, 1d8+2, 2d6-1+1d4 (default: 2d6)',
           max_length: 100,
           required: false,
         },

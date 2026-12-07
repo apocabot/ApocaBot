@@ -1,11 +1,15 @@
 import {
   ApplicationCommandOptionType,
   ApplicationIntegrationType,
+  ComponentType,
   InteractionContextType,
+  InteractionResponseType,
+  MessageFlags,
   type APIInteraction,
+  type APIInteractionResponse,
 } from 'discord-api-types/v10';
 import { getCustomMove, listCustomMoves } from '../db/customMoves.js';
-import { buttonRow, customId } from '../discord/components.js';
+import { buttonRow, CUSTOM_ID_MAX, customId } from '../discord/components.js';
 import { parseOptions } from '../discord/options.js';
 import { reply } from '../discord/util.js';
 import { cryptoRng, describeRoll, formatExpression, type Rng } from '../engine/dice.js';
@@ -70,20 +74,20 @@ export function makeMoveCommand(rng: Rng = cryptoRng): Command {
         {
           type: ApplicationCommandOptionType.String,
           name: 'bonus',
-          description: 'Extra to add, e.g. +1, -1, +1d4',
+          description: 'Extra to add, e.g. +1, -1, +1d4 (default: none)',
           max_length: 50,
         },
         {
           type: ApplicationCommandOptionType.String,
           name: 'stat',
-          description: 'For moves where you choose the stat',
+          description: "For moves where you choose the stat (if it's needed and missing, you'll be asked)",
           autocomplete: true,
           max_length: 30,
         },
         {
           type: ApplicationCommandOptionType.String,
           name: 'with',
-          description: 'Add your Hx, Strings, Links or Giri with someone',
+          description: 'Add your Hx, Strings, Links or Giri with someone (default: no one)',
           autocomplete: true,
           max_length: 60,
         },
@@ -92,25 +96,38 @@ export function makeMoveCommand(rng: Rng = cryptoRng): Command {
       contexts: [InteractionContextType.Guild],
     },
 
-    execute({ interaction, env }) {
+    async execute({ interaction, env }) {
       const opts = parseOptions(interaction.data.options);
-      return runMove(interaction, env, rng, {
+      const req: MoveRequest = {
         ref: opts.string('name') ?? '',
         stat: opts.string('stat'),
         bonus: opts.string('bonus'),
         with: opts.string('with'),
-      });
+      };
+      return (await statPicker(interaction, env, req)) ?? runMove(interaction, env, rng, req);
     },
 
-    /** "Roll again": the clicker rolls the same move with the same stat and bonus. */
-    button({ interaction, env, payload }) {
+    /**
+     * "Roll again": the clicker rolls the same move with the same stat and bonus.
+     * "pick": the stat chosen in the private menu for a choose-a-stat move; the menu is replaced by
+     * a note and the roll is posted for the table.
+     */
+    async button({ interaction, env, action, payload, effects }) {
       const [ref = '', stat = '', bonus = '', withName = ''] = payload.split('|').map(unescapeField);
-      return runMove(interaction, env, rng, {
+      const picked = action === 'pick' && 'values' in interaction.data ? interaction.data.values[0] : undefined;
+      const res = await runMove(interaction, env, rng, {
         ref,
-        stat: stat || undefined,
+        stat: picked ?? (stat || undefined),
         bonus: bonus || undefined,
         with: withName || undefined,
       });
+      if (action !== 'pick' || res.type !== InteractionResponseType.ChannelMessageWithSource || !res.data) return res;
+      effects.followUp(res.data);
+      const label = (await requireTable(interaction, env)).game.stats.find((s) => s.id === picked)?.label ?? picked;
+      return {
+        type: InteractionResponseType.UpdateMessage,
+        data: { content: `Rolled with +${label}.`, components: [] },
+      };
     },
 
     async autocomplete({ interaction, env }) {
@@ -205,6 +222,41 @@ export async function runMove(interaction: APIInteraction, env: AppEnv, rng: Rng
     },
     button ? { components: [button] } : {},
   );
+}
+
+/**
+ * A choose-a-stat move asked for without `stat`: instead of an error, a private menu of the stats
+ * it allows. Undefined when no menu is needed (stat given, other moves, no character to roll with).
+ */
+async function statPicker(interaction: APIInteraction, env: AppEnv, req: MoveRequest) {
+  if (req.stat) return undefined;
+  const table = await requireTable(interaction, env);
+  const found = await findAny(env, table, req.ref);
+  if (found?.kind !== 'game') return undefined;
+  const stats = choosableStats(table.game, found.move);
+  if (!stats.length || !(await myCharacter(interaction, env, table))) return undefined;
+  const id = customId('move', 'pick', [found.move.id, '', req.bonus ?? '', req.with ?? ''].map(escapeField).join('|'));
+  if (id.length > CUSTOM_ID_MAX) return undefined; // the roll's error lists the stats instead
+  return {
+    type: InteractionResponseType.ChannelMessageWithSource,
+    data: {
+      content: `**${found.move.name}**: which stat do you roll with?`,
+      flags: MessageFlags.Ephemeral,
+      components: [
+        {
+          type: ComponentType.ActionRow,
+          components: [
+            {
+              type: ComponentType.StringSelect,
+              custom_id: id,
+              placeholder: 'Roll with…',
+              options: stats.slice(0, 25).map((s) => ({ label: `+${s.label}`, value: s.id })),
+            },
+          ],
+        },
+      ],
+    },
+  } satisfies APIInteractionResponse;
 }
 
 /** Button payload fields are joined with "|", which names may contain. */

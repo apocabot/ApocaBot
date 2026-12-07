@@ -411,6 +411,9 @@ Slash commands stay either way: they're the quick path and what screen readers h
       because a menu that opens a form stays stuck on its choice when the form is cancelled.
       Amounts: `+1`/`-3` add or subtract, `=12`/`=-1` set; a bare `1` is refused (too easy to mean +1).
 - [x] Tests for every game's layout against Discord's limits (`test/interactive-sheet.test.ts`)
+- [x] `/stat set|shift note:` (like the sheet's note); option descriptions say their defaults;
+      `/move` on a choose-a-stat move without `stat` replies privately with a stat menu and posts
+      the roll, instead of an error
 - [ ] Play-test in the dev server (Dungeon World first), then merge to `master`
 
 ## Open questions

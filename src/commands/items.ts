@@ -66,7 +66,11 @@ function makeListCommand(cfg: ListConfig): Command {
           name: 'list',
           description: `Show your ${cfg.title.toLowerCase()}`,
           options: [
-            { type: ApplicationCommandOptionType.Boolean, name: 'share', description: 'Post it for the whole channel' },
+            {
+              type: ApplicationCommandOptionType.Boolean,
+              name: 'share',
+              description: 'Post it for the whole channel (default: only you see it)',
+            },
           ],
         },
         { type: sub, name: 'add', description: `Add ${article(cfg.noun)}`, options: [text(`e.g. ${cfg.example}`)] },

@@ -64,7 +64,7 @@ export function makeRelationCommand(rel: Relation): Command {
   const amount: APIApplicationCommandBasicOption = {
     type: ApplicationCommandOptionType.Integer,
     name: 'amount',
-    description: 'How many (default 1)',
+    description: 'How many (default: 1)',
     min_value: 1,
     max_value: 20,
   };
@@ -82,7 +82,11 @@ export function makeRelationCommand(rel: Relation): Command {
 
   const subcommands = [
     sub('list', `Show your ${lower}`, [
-      { type: ApplicationCommandOptionType.Boolean, name: 'share', description: 'Post it for the whole channel' },
+      {
+        type: ApplicationCommandOptionType.Boolean,
+        name: 'share',
+        description: 'Post it for the whole channel (default: only you see it)',
+      },
     ]),
     rel.kind === 'flag'
       ? sub(verbs.up, `Add a name`, [name('Who'), ...side])

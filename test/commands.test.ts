@@ -1,13 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { createCharacter, getCharacter, updateCharacter } from '../src/db/characters.js';
 import { startCampaign } from '../src/db/campaigns.js';
-import { appEnv, autocomplete, isPrivate, newChannel, run, textOf } from './helpers.js';
+import { commands } from '../src/commands/index.js';
+import { appEnv, autocomplete, choose, isPrivate, newChannel, run, takeFollowUps, textOf } from './helpers.js';
 
 async function dwTable(user = 'u1') {
   const channel = newChannel();
   await run({ channel, user }, 'game', 'set', { game: 'dungeon-world' });
   return { channel, user };
 }
+
+describe('command definitions', () => {
+  it('fit Discord’s limits on descriptions', () => {
+    const walk = (opts: any[] = []): any[] => opts.flatMap((o) => [o, ...walk(o.options)]);
+    for (const c of commands) {
+      for (const o of [c.definition, ...walk(c.definition.options as any[])]) {
+        expect(o.description.length, `${c.definition.name} ${o.name}: ${o.description}`).toBeLessThanOrEqual(100);
+      }
+    }
+  });
+});
 
 describe('/game', () => {
   it('starts a campaign and reports it', async () => {
@@ -97,12 +109,30 @@ describe('character lifecycle', () => {
 });
 
 describe('/move', () => {
+  it('adds an optional note to /stat changes', async () => {
+    const who = await dwTable();
+    await run(who, 'character', 'new', { name: 'X' });
+    const res = await run(who, 'stat', 'shift', { changes: 'hp-3', note: 'orc axe' });
+    expect(textOf(res)).toMatch(/HP:\*\* 0 → 0[\s\S]*\n\*orc axe\*$/);
+  });
+
   it('shows text moves without rolling and asks for a stat on choose moves', async () => {
     const who = await dwTable();
     const text = await run(who, 'move', undefined, { name: 'end-of-session' });
     expect(textOf(text)).not.toContain('🎲');
     await run(who, 'character', 'new', { name: 'X' });
-    expect(textOf(await run(who, 'move', undefined, { name: 'defy-danger' }))).toMatch(/Pick a stat/);
+    const ask = await run(who, 'move', undefined, { name: 'defy-danger', bonus: '+1' });
+    expect(isPrivate(ask)).toBe(true);
+    expect(textOf(ask)).toBe('**Defy Danger**: which stat do you roll with?');
+    const menu = ask.data.components[0].components[0];
+    expect(menu.options.map((o: any) => o.value)).toEqual(['str', 'dex', 'con', 'int', 'wis', 'cha']);
+    takeFollowUps();
+    const picked = await choose(who, menu.custom_id, ['dex']);
+    expect(picked.type).toBe(7);
+    expect(picked.data.content).toBe('Rolled with +DEX.');
+    const [roll] = takeFollowUps();
+    expect(roll.flags).toBeUndefined();
+    expect(roll.embeds[0].description).toMatch(/DEX \(0\) \+ 1/);
     expect(textOf(await run(who, 'move', undefined, { name: 'defy-danger', stat: 'dex' }))).toContain('DEX (0)');
   });
 

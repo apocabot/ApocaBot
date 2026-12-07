@@ -30,6 +30,12 @@ export const statCommand: Command = {
             required: true,
             max_length: 300,
           },
+          {
+            type: ApplicationCommandOptionType.String,
+            name: 'note',
+            description: 'Why it changed, shown with the change, e.g. orc axe (default: none)',
+            max_length: 100,
+          },
         ],
       },
       {
@@ -43,6 +49,12 @@ export const statCommand: Command = {
             description: 'Stats and amounts, e.g. hp-5 xp+1',
             required: true,
             max_length: 300,
+          },
+          {
+            type: ApplicationCommandOptionType.String,
+            name: 'note',
+            description: 'Why it changed, shown with the change, e.g. orc axe (default: none)',
+            max_length: 100,
           },
         ],
       },
@@ -89,6 +101,8 @@ export const statCommand: Command = {
       );
     }
 
+    const note = opts.string('note')?.trim();
+    if (note) lines.push(`*${note.replace(/\*/g, '')}*`);
     return reply({
       ...(author ? { author: { name: author } } : {}),
       description: lines.join('\n'),

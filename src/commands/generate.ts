@@ -32,7 +32,7 @@ export function makeGenerateCommand(rng: Rng = cryptoRng): Command {
         {
           type: ApplicationCommandOptionType.String,
           name: 'kind',
-          description: 'For some things, e.g. drone size',
+          description: 'For some things, e.g. drone size (default: random)',
           autocomplete: true,
         },
       ],

@@ -39,7 +39,7 @@ export const characterCommand: Command = {
           {
             type: ApplicationCommandOptionType.Boolean,
             name: 'replace',
-            description: 'Replace your existing character (resets their stats)',
+            description: 'Replace your existing character, resetting their stats (default: no)',
           },
         ],
       },
@@ -49,7 +49,11 @@ export const characterCommand: Command = {
         description: 'Show a character sheet (only you see it unless you share it)',
         options: [
           { type: ApplicationCommandOptionType.User, name: 'player', description: 'Whose sheet (default: yours)' },
-          { type: ApplicationCommandOptionType.Boolean, name: 'share', description: 'Post it for the whole channel' },
+          {
+            type: ApplicationCommandOptionType.Boolean,
+            name: 'share',
+            description: 'Post it for the whole channel (default: only you see it)',
+          },
         ],
       },
       {
