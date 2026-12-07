@@ -37,7 +37,7 @@ import {
 import { getCampaignState, updateCampaignState, type CampaignState } from '../db/campaigns.js';
 import { getCharacter, updateCharacter, type Character } from '../db/characters.js';
 import { listCustomMoves } from '../db/customMoves.js';
-import { addItem, listItems, type Item } from '../db/items.js';
+import { addItem, getItem, listItems, removeFound, type Item } from '../db/items.js';
 import { buttonRow, CUSTOM_ID_MAX, customId, modal, modalValues } from '../discord/components.js';
 import type { Effects } from '../discord/followup.js';
 import { userId } from '../discord/options.js';
@@ -64,7 +64,7 @@ import {
 import { spikeMarker } from '../engine/spikes.js';
 import type { AppEnv } from '../env.js';
 import { UserError } from '../errors.js';
-import { choosableStats, type Game, type Move, type Stat } from '../games/index.js';
+import { choosableStats, matchStat, type Game, type Move, type Stat } from '../games/index.js';
 import { requireTable, type Table } from './context.js';
 import { renderItems } from './items.js';
 import { CUSTOM, runMove } from './move.js';
@@ -77,6 +77,8 @@ const MAX_OPTIONS = 25;
 const MAX_LIST_TEXT = 1200;
 /** Room for an opened move's text; outcomes show when it's rolled. */
 const MAX_MOVE_TEXT = 1500;
+/** The panel's bonus goes from -3 to +3. */
+const MAX_BONUS = 3;
 
 type Checks = Extract<Stat, { type: 'checks' }>;
 
@@ -96,6 +98,10 @@ export interface SheetOptions {
   interactive: boolean;
   /** A move opened from a move menu (game move id or "custom:<slug>"), shown with its roll control. */
   openMove?: string;
+  /** Bonus for the opened move's roll (+1 forward, -1...), set with the panel's Bonus buttons. */
+  bonus?: number;
+  /** Show notes: only on the owner's own private sheet (notes may hold secrets). */
+  showNotes?: boolean;
 }
 
 export async function loadSheet(env: AppEnv, table: Table, ownerId: string): Promise<SheetData | null> {
@@ -254,13 +260,13 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
         ),
       );
     }
-    if (options.openMove) out.push(...movePanel(data, options.openMove, id));
+    if (options.openMove) out.push(...movePanel(data, options.openMove, options.bonus ?? 0, id));
   }
 
   // Gear and notes
   const lists = [
     gear.length ? `**Gear**\n${clip(renderItems(gear), MAX_LIST_TEXT, '/gear list')}` : '',
-    notes.length ? `**Notes**\n${clip(renderItems(notes), MAX_LIST_TEXT, '/notes list')}` : '',
+    options.showNotes && notes.length ? `**Notes**\n${clip(renderItems(notes), MAX_LIST_TEXT, '/notes list')}` : '',
   ].filter(Boolean);
   if (lists.length) {
     out.push(separator());
@@ -283,34 +289,44 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
 }
 
 /** A move opened from a menu: its text, then Roll (or a stat menu for choose-a-stat moves) and Close. */
-function movePanel(data: SheetData, ref: string, id: (action: string, ...args: string[]) => string) {
+function movePanel(
+  data: SheetData,
+  ref: string,
+  bonus: number,
+  id: (action: string, ...args: string[]) => string,
+): APIComponentInContainer[] {
   const { game } = data.table;
   const custom = ref.startsWith(CUSTOM) ? data.customMoves.find((m) => `${CUSTOM}${m.slug}` === ref) : undefined;
   const move = custom ? undefined : game.moves.find((m) => m.id === ref);
   if (!custom && !move) return [];
   const name = (custom ?? move)!.name;
-  const controls: APIComponentInMessageActionRow[] = [];
+  const shown = text(`### ${name}\n${clip((custom ?? move)!.text, MAX_MOVE_TEXT, '/move')}`);
+  const close = button('Close', id('close'));
+  if (!move?.roll && !custom?.roll) return [shown, row(close)];
+
+  // Bonus buttons change the bonus carried in the Roll control's id (nothing is stored).
+  const b = String(bonus);
+  const withBonus = bonus ? ` (${signed(bonus)} bonus)` : '';
+  const bonusButtons = [
+    button('Bonus −1', id('bonus', ref, String(Math.max(-MAX_BONUS, bonus - 1)))),
+    button('Bonus +1', id('bonus', ref, String(Math.min(MAX_BONUS, bonus + 1)))),
+  ];
   if (move && (move.roll === 'choose' || (typeof move.roll === 'object' && 'choose' in move.roll))) {
     const stats = choosableStats(game, move).slice(0, MAX_OPTIONS);
-    controls.push(
-      select(
-        id('roll', ref),
-        `Roll ${name} with…`,
-        stats.map((s) => ({ label: `+${s.label}`, value: s.id })),
+    return [
+      shown,
+      row(
+        select(
+          id('roll', ref, b),
+          `Roll ${name} with…${withBonus}`,
+          stats.map((s) => ({ label: `+${s.label}`, value: s.id })),
+        ),
       ),
-    );
-  } else if (move?.roll || custom?.roll) {
-    const how = move ? rollHint(game, move) : `Roll ${custom!.roll}`;
-    controls.push(button(how, id('roll', ref), ButtonStyle.Primary));
+      row(...bonusButtons, close),
+    ];
   }
-  const closeRow = row(button('Close', id('close')));
-  return [
-    separator(),
-    text(`### ${name}\n${clip((custom ?? move)!.text, MAX_MOVE_TEXT, '/move')}`),
-    ...(controls.length && controls[0]!.type === ComponentType.StringSelect
-      ? [row(controls[0]!), closeRow]
-      : [row(...controls, ...closeRow.components)]),
-  ];
+  const how = move ? rollHint(game, move) : `Roll ${custom!.roll}`;
+  return [shown, row(button(`${how}${withBonus}`, id('roll', ref, b), ButtonStyle.Primary), ...bonusButtons, close)];
 }
 
 /** "**Hx:** Lucky +2, Bob -1" lines for the game's relations that have entries. */
@@ -375,13 +391,18 @@ async function start(
 }
 
 /** Redraw the sheet in place. */
-async function update(click: Click, openMove?: string): Promise<APIInteractionResponse> {
+async function update(click: Click, openMove?: string, bonus?: number): Promise<APIInteractionResponse> {
   const data = await loadSheet(click.env, click.table, click.owner);
   if (!data) throw new UserError("This character doesn't exist any more. Create one with `/character new`.");
   return {
     type: InteractionResponseType.UpdateMessage,
-    data: sheetMessage(data, { interactive: true, openMove }),
+    data: sheetMessage(data, { interactive: true, openMove, bonus, showNotes: isPrivate(click.interaction) }),
   };
+}
+
+/** Whether the clicked sheet is a private (ephemeral) message. */
+function isPrivate(interaction: APIMessageComponentInteraction | APIModalSubmitInteraction): boolean {
+  return ((interaction.message?.flags ?? 0) & MessageFlags.Ephemeral) !== 0;
 }
 
 /** A custom_id for this click's owner and campaign. */
@@ -406,7 +427,7 @@ export async function sheetComponent(
   const click = await start(interaction, env, payload, effects, rng);
   if (!('args' in click)) return click;
   const { game, campaign } = click.table;
-  const [a1 = '', a2 = '', a3 = ''] = click.args;
+  const [a1 = '', a2 = ''] = click.args;
   const values = 'values' in interaction.data ? interaction.data.values : [];
 
   switch (action) {
@@ -422,9 +443,18 @@ export async function sheetComponent(
     case 'cmove':
       return update(click, values[0]);
 
-    case 'roll': // the opened move's Roll button, or its stat menu
-      post(click, await runMove(interaction, env, rng, { ref: a1, stat: values[0] }));
+    case 'roll': {
+      // the opened move's Roll button, or its stat menu; a2 is the bonus
+      const bonus = Number(a2) || 0;
+      post(
+        click,
+        await runMove(interaction, env, rng, { ref: a1, stat: values[0], bonus: bonus ? signed(bonus) : undefined }),
+      );
       return update(click);
+    }
+
+    case 'bonus':
+      return update(click, a1, Number(a2) || 0);
 
     case 'die': {
       const stat = game.stats.find((s) => s.id === a1);
@@ -455,7 +485,9 @@ export async function sheetComponent(
             description:
               stat.type === 'clock'
                 ? `Move the clock with a sign (+1, -2), or set its step with = (=0 to =${stat.labels.length - 1}).`
-                : 'Add or subtract with a sign (+1, -3), or set it with = (=12, =-1).',
+                : a1 === 'c'
+                  ? 'Add or subtract (+1, -3), set with = (=12, =-1), or several: danger+1 savior-1'
+                  : 'Add or subtract with a sign (+1, -3), or set it with = (=12, =-1).',
             required: true,
             maxLength: 10,
           },
@@ -471,7 +503,7 @@ export async function sheetComponent(
     }
 
     case 'undo':
-      return undo(click, a1, a2, Number(a3), Number(click.args[3]));
+      return undo(click);
 
     case 'checks': {
       // Apply only what the player toggled on this message, so an older sheet can't undo a /mark.
@@ -497,7 +529,12 @@ export async function sheetComponent(
           cleared.length ? `cleared ${label(cleared)}` : '',
         ];
         if (marked.length || cleared.length)
-          log(click, updated.after.name, `${cap(parts.filter(Boolean).join('; '))}.`);
+          log(
+            click,
+            updated.after.name,
+            `${cap(parts.filter(Boolean).join('; '))}.`,
+            undoRow(click, 'k', stat.id, marked.join('.'), cleared.join('.')),
+          );
       }
       return update(click);
     }
@@ -558,7 +595,9 @@ export async function sheetModal(
     if (!character) throw new UserError("This character doesn't exist any more.");
     const item = await addItem(env.DB, character.id, what, entry);
     // Notes may be private, so only gear is posted.
-    if (what === 'gear') log(click, character.name, `Added gear ${item.position}: ${item.text}`);
+    if (what === 'gear') {
+      log(click, character.name, `Added gear ${item.position}: ${item.text}`, undoRow(click, 'g', String(item.id)));
+    }
   } else {
     const stat = checksStat(game, statId);
     const updated = await updateCharacter(env.DB, campaign.id, click.owner, (c) => ({
@@ -630,96 +669,187 @@ async function numberStat(click: Click, where: string, statId: string) {
   return { stat, scope, current };
 }
 
-/** The Change form: "-3" / "+1" adds, "12" sets. Posts the change with an Undo button. */
+interface Wanted {
+  stat: Stat;
+  setting: boolean;
+  amount: string;
+}
+
+/**
+ * The Change form. "+1"/"-3" add or subtract and "=12"/"=-1" set the clicked stat; on a character
+ * the field also takes several stats, like "danger+1 savior-1" (Masks Influence). A bare number is
+ * refused: it's too easy to mean +1. Posts the change with an Undo button.
+ */
 async function changeNumber(click: Click): Promise<APIInteractionResponse> {
   const [where = '', statId = ''] = click.args;
   const { campaign } = click.table;
   const { stat, scope } = await numberStat(click, where, statId);
   const form = modalValues((click.interaction as APIModalSubmitInteraction).data);
-  const typed = (form.get('amount') ?? '').replace(/\s+/g, '');
-  // "+1"/"-3" add or subtract; "=12"/"=-1" set. A bare "1" is refused: it's too easy to mean +1.
-  const setting = typed.startsWith('=');
-  const amount = setting ? typed.slice(1) : typed;
+  const typed = (form.get('amount') ?? '').trim();
   const note = (form.get('note') ?? '')
     .replace(/[*_~`|\n]/g, '')
     .trim()
     .slice(0, 100);
-  if (!(setting ? /^[+-]?\d{1,6}$/ : /^[+-]\d{1,6}$/).test(amount)) {
-    const n = typed.replace(/\D/g, '') || '12';
-    throw new UserError(
-      `${/^\d+$/.test(typed) ? `Did you mean \`+${typed}\` or \`=${typed}\`? ` : ''}Write \`+1\` or \`-3\` to add or subtract, or \`=${n}\` to set ${stat.label}.`,
-    );
-  }
-  const assignment = [{ token: stat.id, value: amount }];
-  const apply = (values: StatValues) =>
-    setting ? applySet(scope, values, assignment) : applyShift(scope, values, assignment);
+  const wanted = parseWanted(scope, stat, typed, where === 'c');
+  const apply = (values: StatValues) => {
+    let next = values;
+    const changes: Change[] = [];
+    for (const w of wanted) {
+      const a = [{ token: w.stat.id, value: w.amount }];
+      const applied = w.setting ? applySet(scope, next, a) : applyShift(scope, next, a);
+      next = applied.values;
+      changes.push(...applied.changes);
+    }
+    return { values: next, changes };
+  };
 
-  let change: Change;
+  let changes: Change[];
   let before: StatValues;
   let after: StatValues;
   let name: string;
   if (where === 's') {
     const done = await updateCampaignState(click.env.DB, campaign.id, (st) => {
       const applied = apply(st.stats);
-      return { state: { ...st, stats: applied.values }, result: applied.changes[0]! };
+      return { state: { ...st, stats: applied.values }, result: applied.changes };
     });
-    ({ result: change } = done);
+    changes = done.result;
     before = done.before.stats;
     after = done.after.stats;
     name = (await getCharacter(click.env.DB, campaign.id, click.owner))?.name ?? 'Someone';
   } else {
-    const done = await updateCharacter<Change>(click.env.DB, campaign.id, click.owner, (c) => {
+    const done = await updateCharacter<Change[]>(click.env.DB, campaign.id, click.owner, (c) => {
       const applied = apply(c.stats);
-      return { stats: applied.values, result: applied.changes[0]! };
+      return { stats: applied.values, result: applied.changes };
     });
     if (!done) throw new UserError("This character doesn't exist any more.");
-    change = done.result;
+    changes = done.result;
     before = done.before.stats;
     after = done.after.stats;
     name = done.after.name;
   }
-  if (change.from !== change.to) {
-    const line = `${describeChange(scope, change, before, after)}${where === 's' ? ' (shared)' : ''}`;
-    const undoId = clickId(click, 'undo', where, stat.id, String(change.from), String(change.to));
-    log(click, name, `${line}${note ? `\n*${note}*` : ''}`, buttonRow('Undo', undoId));
+  // Net change per stat (a stat named twice counts once), skipping ones that didn't move.
+  const net = new Map<string, { stat: Stat; from: number; to: number }>();
+  for (const c of changes) {
+    const prev = net.get(c.stat.id);
+    net.set(c.stat.id, { stat: c.stat, from: prev ? prev.from : (c.from as number), to: c.to as number });
+  }
+  const moved = [...net.values()].filter((n) => n.from !== n.to);
+  if (moved.length) {
+    const lines = moved.map(
+      (n) =>
+        `${describeChange(scope, { stat: n.stat, from: n.from, to: n.to }, before, after)}${where === 's' ? ' (shared)' : ''}`,
+    );
+    const undoArgs = moved.map((n) => `${n.stat.id}:${n.from}:${n.to}`).join(',');
+    // The first line is struck through on Undo, so keep all the changes on it.
+    log(click, name, `${lines.join(' · ')}${note ? `\n*${note}*` : ''}`, undoRow(click, 'n', where, undoArgs));
   }
   return update(click);
 }
 
-/** Undo on a posted change: puts the old value back if nothing has changed it since. */
-async function undo(
-  click: Click,
-  where: string,
-  statId: string,
-  from: number,
-  to: number,
-): Promise<APIInteractionResponse> {
-  const { campaign } = click.table;
-  const { stat, scope } = await numberStat(click, where, statId);
-  if (!Number.isInteger(from) || !Number.isInteger(to)) throw new UserError("That change can't be undone.");
-  const revert = (values: StatValues) => {
-    if (statValue(scope, values, stat.id) !== to) {
-      throw new UserError(`${stat.label} has changed since then, so I left it alone. Change it from your sheet.`);
+function parseWanted(scope: Scope, clicked: Stat, typed: string, allowOthers: boolean): Wanted[] {
+  const compact = typed.replace(/\s+/g, '');
+  const single = /^(=)?([+-]?\d{1,6})$/.exec(compact);
+  if (single) {
+    const [, eq, amount = ''] = single;
+    if (!eq && !/^[+-]/.test(amount)) {
+      throw new UserError(
+        `Did you mean \`+${amount}\` or \`=${amount}\`? Write \`+1\` or \`-3\` to add or subtract, or \`=${amount}\` to set ${clicked.label}.`,
+      );
     }
-    // Through applySet, so bounds that depend on other stats (XP max from Level) still hold.
-    return applySet(scope, values, [{ token: stat.id, value: String(from) }]).values;
-  };
-  if (where === 's') {
-    await updateCampaignState(click.env.DB, campaign.id, (st) => ({
-      state: { ...st, stats: revert(st.stats) },
-      result: null,
-    }));
+    return [{ stat: clicked, setting: !!eq, amount }];
+  }
+  const tokens = typed.split(/[\s,;]+/).filter(Boolean);
+  const parsed = tokens.map((t) => /^([a-z][a-z0-9_]*)(=)?([+-]?\d{1,6})$/i.exec(t));
+  if (!allowOthers || !tokens.length || parsed.some((m) => !m)) {
+    throw new UserError(
+      `Write \`+1\` or \`-3\` to add or subtract, or \`=12\` to set ${clicked.label}${allowOthers ? '. To change several stats, write them like `danger+1 savior-1`.' : '.'}`,
+    );
+  }
+  return parsed.map((m) => {
+    const [, token = '', eq, amount = ''] = m!;
+    const stat = matchStat(scope.stats, token);
+    if (!stat || stat.type === 'die' || stat.type === 'checks')
+      throw new UserError(`There's no stat \`${token}\` to change here.`);
+    if (!eq && !/^[+-]/.test(amount))
+      throw new UserError(`Write \`${token}+${amount}\` to add, or \`${token}=${amount}\` to set.`);
+    return { stat, setting: !!eq, amount };
+  });
+}
+
+/** An Undo button for a posted change, if its id fits (100 characters). */
+function undoRow(click: Click, kind: string, ...args: string[]) {
+  const id = clickId(click, 'undo', kind, ...args);
+  return id.length <= CUSTOM_ID_MAX ? buttonRow('Undo', id) : undefined;
+}
+
+/**
+ * Undo on a posted change. Puts things back only if nothing has changed them since:
+ *   n|<where>|<stat>:<from>:<to>,...   numbers
+ *   k|<stat>|<marked ids>|<cleared ids>  fixed-choice checks (ids joined with ".")
+ *   g|<item id>                         added gear
+ */
+async function undo(click: Click): Promise<APIInteractionResponse> {
+  const { game, campaign } = click.table;
+  const [kind = '', a = '', b = '', c = ''] = click.args;
+  const changed = 'That has changed since, so I left it alone. Change it from your sheet.';
+
+  if (kind === 'n') {
+    const scope: Scope = a === 's' ? campaignScope(game) : game;
+    const items = b.split(',').map((x) => {
+      const [id = '', from, to] = x.split(':');
+      const stat = scope.stats.find((s) => s.id === id);
+      if (!stat || !Number.isInteger(Number(from)) || !Number.isInteger(Number(to))) {
+        throw new UserError("That change can't be undone.");
+      }
+      return { stat, from: Number(from), to: Number(to) };
+    });
+    const revert = (values: StatValues) => {
+      if (items.some((i) => statValue(scope, values, i.stat.id) !== i.to)) throw new UserError(changed);
+      // Through applySet, so bounds that depend on other stats (XP max from Level) still hold.
+      return applySet(
+        scope,
+        values,
+        items.map((i) => ({ token: i.stat.id, value: String(i.from) })),
+      ).values;
+    };
+    if (a === 's') {
+      await updateCampaignState(click.env.DB, campaign.id, (st) => ({
+        state: { ...st, stats: revert(st.stats) },
+        result: null,
+      }));
+    } else {
+      await updateCharacter(click.env.DB, campaign.id, click.owner, (ch) => ({
+        stats: revert(ch.stats),
+        result: null,
+      }));
+    }
+  } else if (kind === 'k') {
+    const stat = checksStat(game, a);
+    const marked = b ? b.split('.') : [];
+    const cleared = c ? c.split('.') : [];
+    await updateCharacter(click.env.DB, campaign.id, click.owner, (ch) => {
+      const current = (statValue(game, ch.stats, stat.id) as string[]) ?? [];
+      if (marked.some((m) => !current.includes(m)) || cleared.some((m) => current.includes(m))) {
+        throw new UserError(changed);
+      }
+      const next = stat
+        .choices!.map((x) => x.id)
+        .filter((i) => (current.includes(i) && !marked.includes(i)) || cleared.includes(i));
+      return { stats: { ...ch.stats, [stat.id]: next }, result: null };
+    });
+  } else if (kind === 'g') {
+    const character = await getCharacter(click.env.DB, campaign.id, click.owner);
+    const item = character ? await getItem(click.env.DB, character.id, Number(a)) : null;
+    if (!character || !item) throw new UserError(changed);
+    await removeFound(click.env.DB, character.id, 'gear', item);
   } else {
-    await updateCharacter(click.env.DB, campaign.id, click.owner, (c) => ({ stats: revert(c.stats), result: null }));
+    throw new UserError("That change can't be undone.");
   }
   // Strike through the posted change and drop its button.
   const embed = (click.interaction as APIMessageComponentInteraction).message.embeds[0];
   return {
     type: InteractionResponseType.UpdateMessage,
-    data: {
-      embeds: embed ? [{ ...embed, description: struck(embed.description ?? '') }] : [],
-      components: [],
-    },
+    data: { embeds: embed ? [{ ...embed, description: struck(embed.description ?? '') }] : [], components: [] },
   };
 }
 

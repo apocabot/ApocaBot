@@ -29,6 +29,8 @@ interface ListConfig {
   /** "Gear" / "Notes": list heading. */
   title: string;
   example: string;
+  /** Replies only the player sees (notes may hold secrets); `list share:True` still posts them. */
+  private?: boolean;
 }
 
 const number = (name: string, description: string): APIApplicationCommandBasicOption => ({
@@ -115,7 +117,8 @@ function makeListCommand(cfg: ListConfig): Command {
       const table = await requireTable(interaction, env);
       const character = await requireMyCharacter(interaction, env, table);
       const db = env.DB;
-      const say = (description: string) => reply({ author: { name: character.name }, description });
+      const say = (description: string) =>
+        reply({ author: { name: character.name }, description }, { private: !!cfg.private });
       const num = (n: string) => opts.integer(n) ?? 0;
       const value = () => {
         const t = (opts.string('text') ?? '').trim();
@@ -176,4 +179,5 @@ export const notesCommand = makeListCommand({
   noun: 'note',
   title: 'Notes',
   example: 'Keeler is a suspect',
+  private: true,
 });

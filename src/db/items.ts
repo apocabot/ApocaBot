@@ -36,6 +36,14 @@ export async function addItem(db: D1Database, characterId: number, kind: ItemKin
   return item;
 }
 
+/** One of a character's items by its id, or null. */
+export async function getItem(db: D1Database, characterId: number, id: number): Promise<Item | null> {
+  return db
+    .prepare('SELECT id, position, text FROM character_items WHERE id = ? AND character_id = ?')
+    .bind(id, characterId)
+    .first<Item>();
+}
+
 export async function removeItem(db: D1Database, characterId: number, kind: ItemKind, position: number): Promise<Item> {
   return removeFound(db, characterId, kind, await requireItem(db, characterId, kind, position));
 }

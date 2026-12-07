@@ -421,7 +421,16 @@ Slash commands stay either way: they're the quick path and what screen readers h
       retry for ~10 s and honour 429 then tell the player privately, Undo goes through `applySet`,
       clocks show their step in the Change form, notes can't break formatting, the edit form
       doesn't post "No changes.", the sheet shows when it was last drawn
-- [ ] Decide whether notes are private (see the design review in the 2026-12-07 log)
+- [x] Notes are private: shown only on your own private sheet (not on shared sheets or other
+      players' views); `/notes` replies are private (`/notes list share:True` still posts)
+- [x] Bonus −1 / +1 buttons on an opened move (−3 to +3), carried into its Roll control
+- [x] Undo for condition changes and added gear, as well as numbers
+- [x] The Change form takes several stats on a character: `danger+1 savior-1` (one post, one Undo)
+- [ ] Next session (medium): relation controls on the sheet (Hx, Strings, Debts...); favourite
+      moves (each character picks playbook moves for a second menu, in `feature_state`); a GM
+      table view (one read-only message with every character's harm and conditions)
+- [ ] Later: pinned sheets that update themselves after slash-command changes (needs the bot
+      token in the Worker and a table of posted sheets)
 - [ ] Play-test in the dev server (Dungeon World first), then merge to `master`
 
 ## Open questions
@@ -465,3 +474,4 @@ Slash commands stay either way: they're the quick path and what screen readers h
 | 2026-12-07 | Staying on `master` (no rename to `main`). The Mongo dumps stay (Google Drive and local) for a few months in case a migration bug needs re-running; the live Atlas database and Heroku app can be deleted. Production D1 is backed up by Time Travel plus an offline export taken at cutover.                                                                                                                                                                 |
 | 2026-12-07 | Phase 7 sheet: upgrade `/character show` rather than add `/sheet`; two move menus (the game's first category, "Basic Moves", and custom moves), with `/move` for the rest; choose-a-stat moves ask for the stat inside the sheet; owner-only controls. Rolling a stat from the sheet behaves like `/roll` (no Veil spikes); moves do apply them.                                                                                                              |
 | 2026-12-07 | Sheet hardening: changes from a sheet are posted publicly even from a private sheet (as `/stat` does), with Undo for numbers. The bot doesn't police XP or levels (the GM's call); visibility is the safeguard. `/move` stays one step (look up and roll) as the quick path; the sheet is the browse-then-roll path.                                                                                                                                          |
+| 2026-12-07 | Notes are private everywhere (only your own private sheet shows them; `/notes` replies are private; sharing is explicit with `list share:True`). Gear stays public.                                                                                                                                                                                                                                                                                           |

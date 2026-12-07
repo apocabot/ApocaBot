@@ -155,6 +155,72 @@ describe('the interactive sheet', () => {
     expect(takeFollowUps()).toHaveLength(0);
   });
 
+  it('keeps notes private: only on your own private sheet', async () => {
+    const { who } = await dwSheet();
+    const added = await run(who, 'notes', 'add', { text: 'Keeler is a suspect' });
+    expect(isPrivate(added)).toBe(true);
+    expect(isPrivate(await run(who, 'gear', 'add', { text: 'Rope' }))).toBe(false);
+    expect(textOf(await run(who, 'character', 'show'))).toContain('Keeler is a suspect');
+    expect(textOf(await run(who, 'character', 'show', { share: true }))).not.toContain('Keeler');
+    expect(textOf(await run({ ...who, user: 'u2' }, 'character', 'show', { player: 'u1' }))).not.toContain('Keeler');
+    // A redraw keeps whatever the message was: a click on a public sheet doesn't reveal notes.
+    const shared = await run(who, 'character', 'show', { share: true });
+    expect(textOf(await click(who, control(shared, /^Refresh$/), { flags: 32768 }))).not.toContain('Keeler');
+    const mine = await run(who, 'character', 'show');
+    expect(textOf(await click(who, control(mine, /^Refresh$/), { flags: 32768 | 64 }))).toContain('Keeler');
+  });
+
+  it('adds a bonus to an opened move’s roll', async () => {
+    const { who, sheet } = await dwSheet();
+    const opened = await choose(who, control(sheet, /^Basic Moves/), ['hack-and-slash']);
+    const plusOne = await click(who, control(opened, /^Bonus \+1$/));
+    const plusTwo = await click(who, control(plusOne, /^Bonus \+1$/));
+    expect(componentsOf(plusTwo).some((c) => c.label === 'Roll +STR (+2 bonus)')).toBe(true);
+    takeFollowUps();
+    await click(who, control(plusTwo, /^Roll \+STR/));
+    expect(takeFollowUps()[0].embeds[0].description).toMatch(/STR \(2\) \+ 2 = /);
+    // Choose-a-stat moves carry it in their stat menu.
+    const defy = await choose(who, control(sheet, /^Basic Moves/), ['defy-danger']);
+    const minus = await click(who, control(defy, /^Bonus −1$/));
+    await choose(who, control(minus, /^Roll Defy Danger with/), ['dex']);
+    expect(takeFollowUps()[0].embeds[0].description).toMatch(/DEX \(1\) − 1 = /);
+  });
+
+  it('changes several stats in one form and undoes them together (Masks Influence)', async () => {
+    const who = await tableWithCharacter('masks');
+    const sheet = await run(who, 'character', 'show');
+    const form = await click(who, control(sheet, /^Danger ±$/));
+    takeFollowUps();
+    const res = await submit(who, form.data.custom_id, { amount: 'danger+1 savior-1', note: 'Nova said so' });
+    expect(textOf(res)).toMatch(/\*\*Danger\*\* \+1 · \*\*Freak\*\* 0 · \*\*Savior\*\* -1/);
+    const [post] = takeFollowUps();
+    expect(post.embeds[0].description).toMatch(
+      /^\*\*Danger:\*\* \+?0 → \+1 · \*\*Savior:\*\* \+?0 → -1\n\*Nova said so\*$/,
+    );
+    await click(who, post.components[0].components[0].custom_id, { embeds: post.embeds });
+    expect(textOf(await run(who, 'character', 'show'))).toMatch(
+      /\*\*Danger\*\* 0 · \*\*Freak\*\* 0 · \*\*Savior\*\* 0/,
+    );
+    expect(textOf(await submit(who, form.data.custom_id, { amount: 'danger 1' }))).toMatch(/danger\+1 savior-1/);
+  });
+
+  it('undoes conditions and added gear', async () => {
+    const who = await tableWithCharacter('masks');
+    const sheet = await run(who, 'character', 'show');
+    takeFollowUps();
+    await choose(who, control(sheet, /^Conditions/), ['angry']);
+    const [marked] = takeFollowUps();
+    const undone = await click(who, marked.components[0].components[0].custom_id, { embeds: marked.embeds });
+    expect(undone.data.embeds[0].description).toBe('~~Marked Angry.~~ · undone');
+    expect(textOf(await run(who, 'character', 'show'))).toContain('**Conditions:** —');
+
+    const gearForm = await click(who, control(sheet, /^Add gear$/));
+    await submit(who, gearForm.data.custom_id, { text: 'Lantern' });
+    const [gear] = takeFollowUps();
+    await click(who, gear.components[0].components[0].custom_id, { embeds: gear.embeds });
+    expect(textOf(await run(who, 'gear', 'list'))).toMatch(/no gear yet/);
+  });
+
   it('only lets the owner use it, and shows other players’ sheets read-only', async () => {
     const { who, sheet } = await dwSheet();
     const other = { ...who, user: 'u2' };
@@ -188,7 +254,7 @@ describe('the interactive sheet', () => {
     takeFollowUps();
 
     // HP changed since, so the first change can't be undone any more.
-    expect(textOf(await click(who, undoId))).toMatch(/HP has changed since/);
+    expect(textOf(await click(who, undoId))).toMatch(/has changed since/);
     const set = await submit(who, form.data.custom_id, { amount: '-2' });
     expect(textOf(set)).toContain('**HP:** 10');
     const undone = await click(who, takeFollowUps()[0].components[0].components[0].custom_id, {

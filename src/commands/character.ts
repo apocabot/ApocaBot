@@ -116,10 +116,13 @@ export const characterCommand: Command = {
           : `<@${target}> doesn't have a character in this channel's campaign.`,
       );
     }
-    const message = sheetMessage(data, { interactive: target === userId(interaction) });
+    const mine = target === userId(interaction);
+    const shared = !!opts.boolean('share');
+    // Notes may hold secrets: only on your own private sheet.
+    const message = sheetMessage(data, { interactive: mine, showNotes: mine && !shared });
     return {
       type: InteractionResponseType.ChannelMessageWithSource,
-      data: { ...message, flags: message.flags! | (opts.boolean('share') ? 0 : MessageFlags.Ephemeral) },
+      data: { ...message, flags: message.flags! | (shared ? 0 : MessageFlags.Ephemeral) },
     };
   },
 
