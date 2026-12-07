@@ -9,7 +9,7 @@ import {
 import { createCharacter, updateCharacter } from '../db/characters.js';
 import { listCustomMoves } from '../db/customMoves.js';
 import { modalChoices, modalValues } from '../discord/components.js';
-import { favoriteCandidates, favoriteOptions, resolveFavorites } from '../engine/favorites.js';
+import { favoriteCandidates, resolveFavorites, submittedFavorites } from '../engine/favorites.js';
 import { parseOptions, userId } from '../discord/options.js';
 import { ephemeral, reply } from '../discord/util.js';
 import { UserError } from '../errors.js';
@@ -142,7 +142,7 @@ export const characterCommand: Command = {
       return sheetModal(interaction, env, action, payload, effects);
     const values = modalValues(interaction.data);
     try {
-      const saved = await saveEdit(interaction, env, values, modalChoices(interaction.data).get('favorites'));
+      const saved = await saveEdit(interaction, env, values, modalChoices(interaction.data));
       return payload === 'sheet'
         ? sheetAfterEdit(interaction, env, await requireTable(interaction, env), saved, effects)
         : saved;
@@ -162,15 +162,18 @@ export const characterCommand: Command = {
   },
 };
 
-/** Saves the edit form. `favorites` is undefined when the form had no moves menu (then they're kept). */
+/**
+ * Saves the edit form. Name and stat changes are posted; a change to your moves (a view setting)
+ * gets a private reply when nothing else changed.
+ */
 async function saveEdit(
   interaction: APIInteraction,
   env: AppEnv,
   values: Map<string, string>,
-  favorites: string[] | undefined,
+  chosen: Map<string, string[]>,
 ) {
   const table = await requireTable(interaction, env);
-  const candidates = favorites ? favoriteCandidates(table.game, await listCustomMoves(env.DB, table.campaign.id)) : [];
+  const candidates = favoriteCandidates(table.game, await listCustomMoves(env.DB, table.campaign.id));
   const name = (values.get('name') ?? '').trim();
   if (!name) throw new UserError('Give your character a name.');
   const statsText = (values.get('stats') ?? '').trim();
@@ -178,19 +181,8 @@ async function saveEdit(
 
   const updated = await updateCharacter<Change[]>(env.DB, table.campaign.id, userId(interaction), (c) => {
     const applied = applySet(table.game, c.stats, assignments);
-    // Keep picks the menu couldn't show (more than 25 to choose from) and drop unknown ones.
-    const shown = new Set(favoriteOptions(candidates, c.features.favorites ?? []).map((m) => m.ref));
-    const picked = favorites
-      ? resolveFavorites(candidates, [...(c.features.favorites ?? []).filter((f) => !shown.has(f)), ...favorites]).map(
-          (m) => m.ref,
-        )
-      : undefined;
-    return {
-      name,
-      stats: applied.values,
-      ...(picked ? { features: { ...c.features, favorites: picked } } : {}),
-      result: applied.changes,
-    };
+    const favorites = submittedFavorites(candidates, c.features.favorites ?? [], c.user_id, chosen);
+    return { name, stats: applied.values, features: { ...c.features, favorites }, result: applied.changes };
   });
   if (!updated) throw new UserError("You don't have a character here yet. Create one with `/character new`.");
 
@@ -199,11 +191,11 @@ async function saveEdit(
     .filter((c) => c.from !== c.to)
     .map((c) => describeChange(table.game, c, before.stats, after.stats));
   if (before.name !== after.name) lines.unshift(`**Name:** ${before.name} → ${after.name}`);
-  const was = before.features.favorites ?? [];
-  const now = after.features.favorites ?? [];
-  if (was.join() !== now.join()) {
-    const names = resolveFavorites(candidates, now).map((m) => m.name);
-    lines.push(`**Your moves:** ${names.length ? names.join(', ') : 'none'}`);
+  // Compare the moves that still exist, so dropping a deleted custom move isn't a change.
+  const was = resolveFavorites(candidates, before.features.favorites);
+  const now = resolveFavorites(candidates, after.features.favorites);
+  if (!lines.length && was.map((m) => m.ref).join() !== now.map((m) => m.ref).join()) {
+    return ephemeral(`Saved. **Your moves:** ${now.length ? now.map((m) => m.name).join(', ') : 'none'}`);
   }
   return reply({
     author: { name: after.name },

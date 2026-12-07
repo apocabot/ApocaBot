@@ -7,7 +7,7 @@ const COLUMNS = 'slug, name, roll, text, critical, hit, partial, miss';
 
 export async function listCustomMoves(db: D1Database, campaignId: number): Promise<CustomMove[]> {
   const { results } = await db
-    .prepare(`SELECT ${COLUMNS} FROM custom_moves WHERE campaign_id = ? ORDER BY name COLLATE NOCASE`)
+    .prepare(`SELECT ${COLUMNS}, created_by FROM custom_moves WHERE campaign_id = ? ORDER BY name COLLATE NOCASE`)
     .bind(campaignId)
     .all<CustomMove>();
   return results;

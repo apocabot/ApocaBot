@@ -435,9 +435,10 @@ Slash commands stay either way: they're the quick path and what screen readers h
       friends through `changeRelation`; posted with an Undo that also takes back an XP mark from a
       wrap. Moves with `with:` in the YAML (help or interfere +Hx, +Links, Leverage +Giri) show a
       "Roll … with…" menu of the names on the list, plus "Roll (no Hx)"
-- [x] Favorite moves (branch `favorites`): Edit sheet (and `/character edit`) has a "Your moves"
-      multi-select of the game's non-basic moves and the campaign's custom moves, stored in
-      `feature_state.favorites`. Once some are picked, the sheet's "Your moves…" menu replaces
+- [x] Favorite moves (branch `favorites`): Edit sheet (and `/character edit`) has "Your moves"
+      multi-selects (custom moves in up to two menus, 50 slots: picks first, then the ones the
+      player made; the game's non-basic moves in a third), stored in `feature_state.favorites`.
+      Changing only them gets a private reply; they're never posted. Once some are picked, the sheet's "Your moves…" menu replaces
       Custom moves; `/move` autocomplete lists them first, marked ★
 - [x] Two move menus: a **Move group…** menu (Your moves, each move category, Custom moves; the
       chosen one shows) and a menu of that group's moves ("Pick a basic move…"). It starts on Your
@@ -496,3 +497,4 @@ Slash commands stay either way: they're the quick path and what screen readers h
 - 2026-12-07: Sheet relation controls: one "<Relation> ±" button per relation, after the stat Change buttons; if it would start a row of its own it joins the bottom row instead (Urban Shadows was at Discord's 40-component limit). A sheet that still goes over drops dividers from the top down (the one above gear and notes goes last). Rolling with a relation is marked per move in the YAML (`with: hx`) rather than offered on every move, so the menu only appears where the rules say "roll+Hx". The Veil's Refute (rolling with the Giri someone has _on you_) isn't covered: the bot only stores your Giri on others. Monsterhearts Strings stay `rollable` for `/move with:`, though by the rules a spent String gives +1 rather than adding the count; no move has `with: strings`, so the sheet doesn't offer it.
 - 2026-12-07: The game YAML has no playbook moves (only basic moves plus 4 to 17 others per game), so a character's playbook moves are custom moves, shared by the campaign. Favorite moves let each character pick theirs from the non-basic and custom moves. They are chosen in the Edit sheet form (no room for another button: Monsterhearts' and Urban Shadows' bottom rows are full) and their menu replaces Custom moves rather than adding one (Urban Shadows is at the 40-component limit). US spelling in code and data (`favorites`).
 - 2026-12-07: Moves on the sheet: a menu of move groups plus a menu of the group's moves, replacing a one-menu browser (entries ending in "…" that switched its list) after a play-test: the chosen group stays visible and nothing nests. Same component count, and every move and custom move is reachable without `/move`. The cost is a second click for whichever of Your moves and Basic Moves isn't showing, so the group stays chosen while you play.
+- 2026-12-07: Review fixes before production: favorites were limited to the first 25 candidates overall (custom moves sorted last, so playbook moves got crowded out); now custom moves have their own two menus and the player's own come first. Favorite changes are a view setting, so they're no longer posted publicly.

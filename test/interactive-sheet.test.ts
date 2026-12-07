@@ -72,12 +72,12 @@ describe('the interactive sheet', () => {
       const plain = await run(who, 'character', 'show');
       // Favorite every move the form offers: the "Your moves" menu must fit too.
       const form = await click(who, control(plain, /^Edit sheet$/));
-      const offered = form.data.components.find((c: any) => c.component.custom_id === 'favorites').component.options;
+      const offered = form.data.components.find((c: any) => c.component.custom_id === 'fav_game').component.options;
       expect(offered.length, game.id).toBeLessThanOrEqual(25);
       const sheet = await submit(who, form.data.custom_id, {
         name: 'Hero',
         stats: '',
-        favorites: offered.map((o: any) => o.value),
+        fav_game: offered.map((o: any) => o.value),
       });
       expect(componentsOf(sheet).some((c) => c.placeholder === 'Pick one of your moves…')).toBe(true);
       const all = componentsOf(sheet);
@@ -315,21 +315,27 @@ describe('the interactive sheet', () => {
     expect(disabled).toMatchObject({ disabled: true, placeholder: 'No moves picked yet: choose them in Edit sheet' });
 
     const form = await click(who, control(sheet, /^Edit sheet$/));
-    const menu = form.data.components.find((c: any) => c.component.custom_id === 'favorites').component;
-    expect(menu.min_values).toBe(0);
-    // The game's moves outside Basic Moves, then custom moves.
-    expect(menu.options.find((o: any) => o.value === 'leverage').description).toBe('Giri and Peripheral Moves');
-    expect(menu.options.at(-1)).toMatchObject({ value: 'custom:blade-dance', description: 'Custom move' });
-    expect(menu.options.some((o: any) => o.value === 'risk')).toBe(false); // a basic move
+    // Two menus: custom moves, then the game's moves outside Basic Moves.
+    const menus = form.data.components.slice(2).map((c: any) => c.component);
+    expect(menus.map((m: any) => [m.custom_id, m.min_values])).toEqual([
+      ['fav_custom', 0],
+      ['fav_game', 0],
+    ]);
+    expect(menus[0].options).toEqual([
+      { label: 'Blade Dance', value: 'custom:blade-dance', description: 'Custom move' },
+    ]);
+    expect(menus[1].options.find((o: any) => o.value === 'leverage').description).toBe('Giri and Peripheral Moves');
+    expect(menus[1].options.some((o: any) => o.value === 'risk')).toBe(false); // a basic move
 
     takeFollowUps();
     const saved = await submit(who, form.data.custom_id, {
       name: 'Hero',
       stats: '',
-      favorites: ['custom:blade-dance', 'leverage', 'not-a-move'],
+      fav_custom: ['custom:blade-dance'],
+      fav_game: ['leverage', 'not-a-move'],
     });
     expect(saved.type).toBe(UPDATE);
-    expect(takeFollowUps()[0].embeds[0].description).toBe('**Your moves:** Leverage, Blade Dance');
+    expect(takeFollowUps()).toEqual([]); // your moves are yours: not posted
     const mine = componentsOf(saved).find((c) => c.placeholder === 'Pick one of your moves…');
     expect(mine.options.map((o: any) => [o.value, o.description])).toEqual([
       ['leverage', 'Roll +Giri'],
@@ -339,8 +345,8 @@ describe('the interactive sheet', () => {
     expect(groups[0]).toMatchObject({ label: 'Your moves', description: '2 moves you picked', default: true });
     // The form shows them chosen next time.
     const again = await click(who, control(saved, /^Edit sheet$/));
-    const chosen = again.data.components.find((c: any) => c.component.custom_id === 'favorites').component.options;
-    expect(chosen.filter((o: any) => o.default).map((o: any) => o.value)).toEqual(['leverage', 'custom:blade-dance']);
+    const chosen = again.data.components.flatMap((c: any) => c.component.options ?? []);
+    expect(chosen.filter((o: any) => o.default).map((o: any) => o.value)).toEqual(['custom:blade-dance', 'leverage']);
 
     // Leverage opens with its "with…" menu once there's Giri to roll with.
     await run(who, 'giri', 'add', { name: 'Kenji', amount: 2 });
@@ -360,8 +366,44 @@ describe('the interactive sheet', () => {
     await run(who, 'custom-move', 'delete', { name: 'blade-dance' });
     const left = await run(who, 'character', 'show');
     expect(componentsOf(left).find((c) => c.placeholder === 'Pick one of your moves…').options).toHaveLength(1);
-    const cleared = await submit(who, form.data.custom_id, { name: 'Hero', stats: '', favorites: [] });
+    // A menu Discord leaves out (nothing chosen) counts as none chosen.
+    const cleared = await submit(who, form.data.custom_id, { name: 'Hero', stats: '', fav_game: [] });
     expect(componentsOf(cleared).some((c) => c.placeholder === 'Pick a basic move…')).toBe(true);
+  });
+
+  it('fits up to 50 custom moves in the form, yours first, and replies privately', async () => {
+    const who = await tableWithCharacter('urban-shadows');
+    const other = { ...who, user: 'u2' };
+    for (let i = 1; i <= 52; i++) {
+      await submit(other, 'custom-move:create:', { name: `Move ${String(i).padStart(2, '0')}`, roll: '', text: 'x' });
+    }
+    await submit(who, 'custom-move:create:', { name: 'Zed Strike', roll: '', text: 'Mine.' });
+    const menus = async () =>
+      Object.fromEntries(
+        (await run(who, 'character', 'edit')).data.components
+          .slice(2)
+          .map((c: any) => [c.component.custom_id, c.component.options.map((o: any) => o.value)]),
+      );
+    const first = await menus();
+    expect(Object.keys(first)).toEqual(['fav_custom', 'fav_custom2', 'fav_game']);
+    expect(first.fav_custom).toHaveLength(25);
+    expect(first.fav_custom2).toHaveLength(25);
+    expect(first.fav_game).toHaveLength(12);
+    // Your own custom move makes the cut though it sorts last; two of the others don't fit.
+    expect(first.fav_custom2.at(-1)).toBe('custom:zed-strike');
+    expect([...first.fav_custom, ...first.fav_custom2]).not.toContain('custom:move-52');
+
+    const form = await run(who, 'character', 'edit');
+    const res = await submit(who, form.data.custom_id, { name: 'Hero', stats: '', fav_custom2: ['custom:zed-strike'] });
+    expect(isPrivate(res)).toBe(true);
+    expect(res.data.content).toBe('Saved. **Your moves:** Zed Strike');
+    // Submitting the same choices again changes nothing, and says so.
+    const again = await submit(who, form.data.custom_id, {
+      name: 'Hero',
+      stats: '',
+      fav_custom2: ['custom:zed-strike'],
+    });
+    expect(again.data.embeds[0].description).toBe('No changes.');
   });
 
   it('picks a move group in the first menu and its moves in the second, keeping the group while you play', async () => {

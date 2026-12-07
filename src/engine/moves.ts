@@ -72,6 +72,8 @@ export interface CustomMove extends Outcomes {
   /** Dice expression, or '' for a text-only move. With no dice it rolls 2d6. */
   roll: string;
   text: string;
+  /** Who made it (Discord user id); only listCustomMoves reads it. */
+  created_by?: string;
 }
 
 export class MoveError extends UserError {}

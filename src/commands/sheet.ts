@@ -46,7 +46,7 @@ import type { Effects } from '../discord/followup.js';
 import { userId } from '../discord/options.js';
 import { EMBED_COLOR, ephemeral, reply } from '../discord/util.js';
 import { cryptoRng, type Rng } from '../engine/dice.js';
-import { favoriteCandidates, favoriteOptions, resolveFavorites } from '../engine/favorites.js';
+import { favoriteCandidates, favoriteMenus, resolveFavorites } from '../engine/favorites.js';
 import type { CustomMove } from '../engine/moves.js';
 import {
   entries,
@@ -297,7 +297,8 @@ function moveGroup(data: SheetData, wanted: string): string {
   if (wanted === FAVORITES) return wanted;
   if (wanted === CUSTOMS && data.customMoves.length) return wanted;
   if (wanted && game.moves.some((m) => m.category === wanted)) return wanted;
-  return data.character.features.favorites?.length ? FAVORITES : game.categories[0]!.id;
+  const favorites = resolveFavorites(favoriteCandidates(game, data.customMoves), data.character.features.favorites);
+  return favorites.length ? FAVORITES : game.categories[0]!.id;
 }
 
 /**
@@ -778,27 +779,25 @@ export function editForm(
 ): APIInteractionResponse {
   const candidates = favoriteCandidates(game, customMoves);
   const current = character.features.favorites ?? [];
-  const options = favoriteOptions(candidates, current);
   const categories = new Map(game.categories.map((c) => [c.id, c.name]));
-  const favorites: ModalField[] = options.length
-    ? [
-        {
-          id: 'favorites',
-          label: 'Your moves',
-          description:
-            candidates.length > options.length
-              ? `The sheet's "Your moves" menu. Only ${options.length} of ${candidates.length} fit here; /move has them all.`
-              : `Listed in your sheet's "Your moves" menu.`,
-          multiple: true,
-          values: current,
-          options: options.map((o) => ({
-            label: o.name,
-            value: o.ref,
-            description: o.kind === 'game' ? (categories.get(o.move.category) ?? '') : 'Custom move',
-          })),
-        },
-      ]
-    : [];
+  // Menus of custom moves (up to two) and of the game's moves: see favoriteMenus.
+  const menus = favoriteMenus(candidates, current, character.user_id);
+  const shownCustoms = menus.filter((m) => m.kind === 'custom').reduce((n, m) => n + m.options.length, 0);
+  const favorites: ModalField[] = menus.map((menu) => ({
+    id: menu.id,
+    label: menu.kind === 'custom' ? 'Your moves: custom moves' : "Your moves: the game's",
+    description:
+      menu.kind === 'custom' && menu.total > shownCustoms
+        ? `${shownCustoms} of ${menu.total} fit: your picks, then the ones you made, then others.`
+        : `Shown in your sheet's "Your moves" group.`,
+    multiple: true,
+    values: current,
+    options: menu.options.map((o) => ({
+      label: o.name,
+      value: o.ref,
+      description: o.kind === 'game' ? (categories.get(o.move.category) ?? '') : 'Custom move',
+    })),
+  }));
   return modal(customId(NAME, 'edit', fromSheet ? 'sheet' : ''), `Edit ${character.name}`, [
     { id: 'name', label: 'Name', required: true, maxLength: 80, value: character.name },
     {
@@ -834,8 +833,10 @@ export async function sheetAfterEdit(
   effects: Effects,
 ): Promise<APIInteractionResponse> {
   const click: Click = { interaction, env, table, owner: userId(interaction), args: [], effects, rng: cryptoRng };
+  // Private replies (only your moves changed) aren't posted; the redrawn sheet shows them.
   const changed =
     summary.type === InteractionResponseType.ChannelMessageWithSource &&
+    ((summary.data?.flags ?? 0) & MessageFlags.Ephemeral) === 0 &&
     summary.data?.embeds?.[0]?.description !== 'No changes.';
   if (changed) post(click, summary);
   return update(click);
