@@ -143,7 +143,8 @@ describe('the interactive sheet', () => {
 
   it('refuses sheets from a campaign the channel no longer plays', async () => {
     const { who, sheet } = await dwSheet();
-    await run(who, 'game', 'set', { game: 'masks' }); // a new campaign in this channel
+    const ask = await run(who, 'game', 'set', { game: 'masks' });
+    await click(who, ask.data.components[0].components[0].custom_id); // a new campaign in this channel
     await run(who, 'character', 'new', { name: 'Newcomer' });
     expect(textOf(await click(who, control(sheet, /^HP ±$/)))).toMatch(/campaign this channel isn't playing/);
   });

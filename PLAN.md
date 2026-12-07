@@ -454,6 +454,19 @@ Slash commands stay either way: they're the quick path and what screen readers h
 - [x] Play-test in the dev server (Dungeon World first), then merge to `master` (merged 2026-12-07;
       not yet deployed to production)
 
+#### Going back to earlier campaigns (branch `game-load`)
+
+- [x] `channel_history` (migration 0004) remembers the campaigns a channel leaves (`/game set`,
+      `/game load`, `/campaign link` and `unlink`)
+- [x] `/game set` asks first (private, with Cancel) when it would replace a campaign with
+      characters, and offers "Continue that campaign" when the channel played that game before
+- [x] `/game load`: a private menu of the channel's earlier campaigns (game and characters, when
+      last played here), plus campaigns in the server that no channel plays and that were left
+      before the history existed. Buttons and the menu carry the campaign the channel played when
+      they were shown, so a stale one does nothing
+- [ ] Production: `npx wrangler d1 migrations apply DB --remote --env production` before deploying,
+      then `npm run register:prod` (new subcommand)
+
 ## Open questions
 
 - Content licensing: v1 reproduces full move text from commercial books. Dungeon World is CC-BY;
@@ -498,3 +511,5 @@ Slash commands stay either way: they're the quick path and what screen readers h
 - 2026-12-07: The game YAML has no playbook moves (only basic moves plus 4 to 17 others per game), so a character's playbook moves are custom moves, shared by the campaign. Favorite moves let each character pick theirs from the non-basic and custom moves. They are chosen in the Edit sheet form (no room for another button: Monsterhearts' and Urban Shadows' bottom rows are full) and their menu replaces Custom moves rather than adding one (Urban Shadows is at the 40-component limit). US spelling in code and data (`favorites`).
 - 2026-12-07: Moves on the sheet: a menu of move groups plus a menu of the group's moves, replacing a one-menu browser (entries ending in "…" that switched its list) after a play-test: the chosen group stays visible and nothing nests. Same component count, and every move and custom move is reachable without `/move`. The cost is a second click for whichever of Your moves and Basic Moves isn't showing, so the group stays chosen while you play.
 - 2026-12-07: Review fixes before production: favorites were limited to the first 25 candidates overall (custom moves sorted last, so playbook moves got crowded out); now custom moves have their own two menus and the player's own come first. Favorite changes are a view setting, so they're no longer posted publicly.
+
+- 2026-12-07: Going back to an earlier campaign: `/game load` lists them, and `/game set` asks before replacing a campaign with characters (nothing is deleted, but a switch used to strand characters with no way back). Channel history is a table rather than a column, because a channel can leave many campaigns and a shared campaign can be left by several channels. Campaigns stranded before the history existed are found by server: same guild, no channel playing them, no history.

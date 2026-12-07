@@ -2,7 +2,7 @@ import {
   InteractionResponseType,
   MessageFlags,
   type APIActionRowComponent,
-  type APIButtonComponent,
+  type APIComponentInMessageActionRow,
   type APIEmbed,
   type APIInteraction,
   type APIInteractionResponseChannelMessageWithSource,
@@ -17,7 +17,7 @@ export function reply(
   {
     private: isPrivate = false,
     components,
-  }: { private?: boolean; components?: APIActionRowComponent<APIButtonComponent>[] } = {},
+  }: { private?: boolean; components?: APIActionRowComponent<APIComponentInMessageActionRow>[] } = {},
 ): APIInteractionResponseChannelMessageWithSource {
   return {
     type: InteractionResponseType.ChannelMessageWithSource,

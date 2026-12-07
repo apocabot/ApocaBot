@@ -38,9 +38,30 @@ export async function countCharacters(db: D1Database, campaignId: number): Promi
   return row?.n ?? 0;
 }
 
+/** Statements that remember the channel's current campaign in channel_history before it changes. */
+function rememberCurrent(db: D1Database, channelId: string): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO channel_history (channel_id, campaign_id, left_at)
+       SELECT channel_id, campaign_id, unixepoch() FROM campaign_channels WHERE channel_id = ?
+       ON CONFLICT (channel_id, campaign_id) DO UPDATE SET left_at = excluded.left_at`,
+    )
+    .bind(channelId);
+}
+
+/** The campaign now played here is current, not history. */
+function forgetCurrent(db: D1Database, channelId: string): D1PreparedStatement {
+  return db
+    .prepare(
+      `DELETE FROM channel_history WHERE channel_id = ?1
+       AND campaign_id = (SELECT campaign_id FROM campaign_channels WHERE channel_id = ?1)`,
+    )
+    .bind(channelId);
+}
+
 /**
- * Start a new campaign for this channel. The channel's previous campaign (if any) is left intact,
- * so its characters aren't lost; it just isn't reachable from this channel any more.
+ * Start a new campaign for this channel. The channel's previous campaign (if any) is kept, with
+ * its characters, and remembered in channel_history so /game load can bring it back.
  */
 export async function startCampaign(
   db: D1Database,
@@ -48,7 +69,8 @@ export async function startCampaign(
   guildId: string | null,
   game: string,
 ): Promise<Campaign> {
-  const [inserted] = await db.batch<Campaign>([
+  const [, inserted] = await db.batch<Campaign>([
+    rememberCurrent(db, channelId),
     db.prepare('INSERT INTO campaigns (guild_id, game) VALUES (?, ?) RETURNING id, guild_id, game').bind(guildId, game),
     db
       .prepare(
@@ -64,20 +86,79 @@ export async function getCampaign(db: D1Database, id: number): Promise<Campaign 
   return db.prepare('SELECT id, guild_id, game FROM campaigns WHERE id = ?').bind(id).first<Campaign>();
 }
 
-/** Points this channel at an existing campaign (replacing whatever it played before). */
+/** Points this channel at an existing campaign, remembering the one it played before. */
 export async function linkChannel(db: D1Database, channelId: string, campaignId: number): Promise<void> {
-  await db
-    .prepare(
-      `INSERT INTO campaign_channels (channel_id, campaign_id) VALUES (?, ?)
-       ON CONFLICT (channel_id) DO UPDATE SET campaign_id = excluded.campaign_id`,
-    )
-    .bind(channelId, campaignId)
-    .run();
+  await db.batch([
+    rememberCurrent(db, channelId),
+    db
+      .prepare(
+        `INSERT INTO campaign_channels (channel_id, campaign_id) VALUES (?, ?)
+         ON CONFLICT (channel_id) DO UPDATE SET campaign_id = excluded.campaign_id`,
+      )
+      .bind(channelId, campaignId),
+    forgetCurrent(db, channelId),
+  ]);
 }
 
-/** Detaches the channel from its campaign. The campaign and its characters are kept. */
+/** Detaches the channel from its campaign. The campaign and its characters are kept and remembered. */
 export async function unlinkChannel(db: D1Database, channelId: string): Promise<void> {
-  await db.prepare('DELETE FROM campaign_channels WHERE channel_id = ?').bind(channelId).run();
+  await db.batch([
+    rememberCurrent(db, channelId),
+    db.prepare('DELETE FROM campaign_channels WHERE channel_id = ?').bind(channelId),
+  ]);
+}
+
+export interface PreviousCampaign {
+  id: number;
+  game: string;
+  /** When this channel last left it; null for a campaign found by server (left before history was kept). */
+  left_at: number | null;
+  /** Its characters' names, alphabetically. */
+  characters: string[];
+}
+
+/**
+ * Campaigns this channel can go back to, most recent first: the ones it left, and campaigns in
+ * this server that no channel plays and that were left before channel_history existed. Only
+ * campaigns with characters, and never the one the channel plays now. At most `limit`.
+ */
+export async function previousCampaigns(
+  db: D1Database,
+  channelId: string,
+  guildId: string | null,
+  limit = 25,
+): Promise<PreviousCampaign[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT id, game, left_at FROM (
+         SELECT c.id, c.game, h.left_at FROM channel_history h JOIN campaigns c ON c.id = h.campaign_id
+         WHERE h.channel_id = ?1
+         UNION ALL
+         SELECT c.id, c.game, NULL FROM campaigns c
+         WHERE ?2 IS NOT NULL AND c.guild_id = ?2
+           AND NOT EXISTS (SELECT 1 FROM campaign_channels cc WHERE cc.campaign_id = c.id)
+           AND NOT EXISTS (SELECT 1 FROM channel_history ch WHERE ch.campaign_id = c.id)
+       ) ORDER BY left_at IS NULL, left_at DESC, id DESC`,
+    )
+    .bind(channelId, guildId)
+    .all<Omit<PreviousCampaign, 'characters'>>();
+  const current = await db
+    .prepare('SELECT campaign_id FROM campaign_channels WHERE channel_id = ?')
+    .bind(channelId)
+    .first<{ campaign_id: number }>();
+  const candidates = results.filter((r) => r.id !== current?.campaign_id);
+  if (!candidates.length) return [];
+  const names = await db
+    .prepare(
+      `SELECT campaign_id, name FROM characters
+       WHERE campaign_id IN (SELECT value FROM json_each(?)) ORDER BY name COLLATE NOCASE`,
+    )
+    .bind(JSON.stringify(candidates.map((r) => r.id)))
+    .all<{ campaign_id: number; name: string }>();
+  return candidates
+    .map((r) => ({ ...r, characters: names.results.filter((n) => n.campaign_id === r.id).map((n) => n.name) }))
+    .filter((r) => r.characters.length)
+    .slice(0, limit);
 }
 
 export async function channelsOf(db: D1Database, campaignId: number): Promise<string[]> {

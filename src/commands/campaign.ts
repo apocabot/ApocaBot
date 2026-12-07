@@ -63,7 +63,7 @@ export const campaignCommand: Command = {
           `This channel no longer plays ${current.game.name}. ` +
           (others
             ? `The campaign continues in ${others} other channel${others === 1 ? '' : 's'}.`
-            : 'The campaign and its characters are saved.'),
+            : 'The campaign and its characters are kept: `/game load` brings them back.'),
       });
     }
 
@@ -87,7 +87,7 @@ export const campaignCommand: Command = {
     if (current && leftBehind) {
       lines.push(
         '',
-        `This channel's previous ${current.game.name} campaign (${leftBehind} character${leftBehind === 1 ? '' : 's'}) is saved, but no longer used here.`,
+        `This channel's previous ${current.game.name} campaign (${leftBehind} character${leftBehind === 1 ? '' : 's'}) is kept: \`/game load\` brings it back.`,
       );
     }
     return reply({ description: lines.join('\n') });
