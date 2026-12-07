@@ -162,7 +162,7 @@ Retention window: migrate everything (decided 2026-12-06; see the decision log).
       (mongoexport), 4527 documents each
 - [x] Confirm 4527 against the Atlas collection count
 - [x] Encrypt the dumps and store them off-machine (Google Drive); delete the temporary `read_only` Atlas user
-- [ ] Second encrypted copy somewhere other than Google Drive
+- [x] Second encrypted copy somewhere other than Google Drive (the local copy in `~/apocabot-dumps`)
 - [ ] Remove the temporary IP entry from Atlas Network Access (if not already done)
 - [x] Tag `master` as `v1-final` (after merging #24 and #6)
 - [x] Close Dependabot PRs #7, #10, #13–17, #19 and #23, explaining that the rebuild replaces those dependencies
@@ -364,7 +364,12 @@ A review of all v2 code found 10 issues; all fixed, each with a test in `test/ed
 - [x] Close issues #9, #18, #20, #21 and #22 with notes
 - [x] Delete `legacy/` and `scripts/convert-legacy.ts` (both stay in the `v1-final` tag); merge
       `rebuild/v2` into `master`
-- [ ] Rename `master` to `main` (needs a repo admin: Settings → Branches). CI already runs on both.
+- [x] ~~Rename `master` to `main`~~: staying on `master` for now (CI runs on both if that changes)
+- [x] Back up production D1: `~/apocabot-dumps/d1-apocabot-20261207.sql` (`wrangler d1 export`,
+      taken right after cutover; restores cleanly into an empty database). Time Travel restore
+      point at cutover: bookmark `00000003-00000000-0000513a-6daea243cbd3f336209af8f912e6ef52`
+      (Time Travel keeps 7 days on the free plan, 30 on paid).
+- [ ] Automate weekly D1 exports to R2 with a scheduled Worker (small follow-up)
 - [ ] Retire the old database: make the second off-Google-Drive backup first (Phase 0), then delete
       the Atlas database and its users/IP entries, and the Heroku app and its config vars (the old
       bot token there was already invalidated by the token reset)
@@ -423,3 +428,4 @@ Slash commands stay either way: they're the quick path and what screen readers h
 | 2026-12-06 | v1 migration rules: one campaign per channel (guild_id NULL); empty characters (blank name, default stats, nothing else) are skipped; blank names become "Unnamed"; values outside v2's ranges are clamped; gear and notes keep their full text; custom-move names are title-cased (v1 upper-cased them), `0d6`-style rolls become text-only, and outcomes of non-2d6 moves move into the text. The report holds counts only; the SQL stays outside the repo. |
 | 2026-12-06 | Retention: migrate every v1 channel that has a game, whatever its age (4,042 campaigns, 5,340 characters in the dry run). Empty characters and unrecoverable documents are still skipped.                                                                                                                                                                                                                                                                     |
 | 2026-12-06 | Migrated from the 2026-12-06 export without a fresh dump: the bot was disabled, so v1 data couldn't have changed since then.                                                                                                                                                                                                                                                                                                                                  |
+| 2026-12-07 | Staying on `master` (no rename to `main`). The Mongo dumps stay (Google Drive and local) for a few months in case a migration bug needs re-running; the live Atlas database and Heroku app can be deleted. Production D1 is backed up by Time Travel plus an offline export taken at cutover.                                                                                                                                                                 |

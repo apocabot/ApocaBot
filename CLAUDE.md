@@ -132,7 +132,7 @@ check how v1 behaved; don't restore it. The v1 storage format is documented in P
 
 ## Conventions
 
-- Branch off `main`. Commit or push only when asked.
+- Branch off `master`. Commit or push only when asked.
 - Keep game YAML diffs focused, so non-programmers can review text changes.
 - Contributors such as Patreon supporters fix move text through YAML PRs. Keep the schema errors
   readable.
