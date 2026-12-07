@@ -132,6 +132,9 @@ check how v1 behaved; don't restore it. The v1 storage format is documented in P
 
 ## Conventions
 
+- When you add or change a command, an option, or anything players see (sheet controls, replies,
+  what a command asks first), review README.md and update it in the same change. It's the player
+  documentation.
 - Branch off `master`. Commit or push only when asked.
 - Keep game YAML diffs focused, so non-programmers can review text changes.
 - Contributors such as Patreon supporters fix move text through YAML PRs. Keep the schema errors

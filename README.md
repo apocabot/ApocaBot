@@ -65,21 +65,28 @@ commands don't need one.
 
 ### Campaigns
 
-- `/game set game:<game>`: start a campaign of a game in this channel. If the channel already had a
-  campaign, it's kept (not deleted), just no longer used here.
+- `/game set game:<game>`: start a campaign of a game in this channel. If the channel already has a
+  campaign with characters, ApocaBot asks before switching (only you see the question). If the
+  channel has played that game before, it offers to **continue that campaign** or start a new one.
+  Switching never deletes anything.
+- `/game load`: go back to a campaign this channel played before. Pick one from the list (it shows
+  each campaign's game and characters); the campaign you switch away from is kept and listed too.
 - `/game info`: what this channel is playing, its options, and any linked channels.
 - `/game option rule:<rule> on:<true|false>`: turn an optional rule on or off, e.g. marking
   Potential (Masks) or XP (Monsterhearts) on a miss.
 - `/campaign link channel:<#channel>`: play the same campaign in another channel or thread of the
   same server, with the same characters.
-- `/campaign unlink`: stop playing in this channel. The campaign and its characters are kept.
+- `/campaign unlink`: stop playing in this channel. The campaign and its characters are kept, and
+  `/game load` brings them back.
 
 ### Characters and stats
 
 - `/character new name:<name>`: create your character. Add `replace:True` to start over.
 - `/character show`: your sheet: stats, tracks, conditions, relationships, gear and notes. Use
-  `player:@someone` to see theirs, or `share:True` to post it for everyone.
-- `/character edit`: a form with your name and every stat, one per line.
+  `player:@someone` to see theirs, or `share:True` to post it for everyone. Your own sheet has
+  controls (see below).
+- `/character edit`: a form with your name, every stat (one per line) and **Your moves**: the
+  moves you use most, listed first on your sheet and in `/move`.
 - `/character rename name:<name>`
 - `/stat set values:<stats>`: set values, e.g. `str+2 dex-1 hp 19 dam d8` or `harm 2`.
 - `/stat shift changes:<stats>`: add or subtract, e.g. `hp-5 xp+1`. Values stop at their limits,
@@ -87,6 +94,18 @@ commands don't need one.
 - `/mark what:<thing>` and `/clear what:<thing>`: mark or clear a condition (Masks `afraid`), a
   faction (Urban Shadows `night`), a free-text condition (Monsterhearts), or add 1 to a track
   (`xp`, `corruption`). `/clear` on a track resets it.
+
+**Your sheet's controls.** On your own `/character show`, you can play from the sheet itself:
+
+- **Roll a stat…** rolls it for the table.
+- **± buttons** (HP ±, Hx ±, Debts ±…) open a form: `+1` or `-3` to add or subtract, `=12` to
+  set, and for Hx and the like a name (and `x` to take a name off). Changes are posted for the
+  table with an **Undo** button.
+- **Move group…** picks Your moves, a group of the game's moves, or Custom moves; the next menu
+  lists that group's moves. Choosing a move opens it on the sheet, with **Roll**, **Bonus −1 /
+  +1** and **Close**. Moves where you choose a stat, or roll with someone's Hx, ask in a menu.
+- **Edit gear**, **Edit notes** and **Edit sheet** open forms. Notes are private: they only show on
+  your own sheet when only you can see it.
 
 Shared stats such as Masks Team and The Veil Prep belong to the whole table: change them with
 `/stat` or `/mark` like any other stat.
