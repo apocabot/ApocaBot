@@ -44,6 +44,9 @@ export interface ModalField {
   maxLength?: number;
   /** Makes the field a menu of these choices instead of a text input (`value` picks the default). */
   options?: { label: string; value: string; description?: string }[];
+  /** A menu where any number can be chosen (none included); `values` are chosen to begin with. */
+  multiple?: boolean;
+  values?: string[];
 }
 
 /** A modal of up to 5 labelled text inputs or menus. */
@@ -66,8 +69,9 @@ export function modal(id: string, title: string, fields: ModalField[]): APIModal
                 label: o.label.slice(0, 100),
                 value: o.value,
                 ...(o.description ? { description: o.description.slice(0, 100) } : {}),
-                ...(o.value === f.value ? { default: true } : {}),
+                ...(o.value === f.value || f.values?.includes(o.value) ? { default: true } : {}),
               })),
+              ...(f.multiple ? { min_values: 0, max_values: Math.min(25, f.options.length) } : {}),
             }
           : {
               type: ComponentType.TextInput,
@@ -81,6 +85,21 @@ export function modal(id: string, title: string, fields: ModalField[]): APIModal
       })),
     },
   };
+}
+
+/** Every value chosen in each menu of a submitted modal, keyed by custom_id (a menu with none chosen maps to []). */
+export function modalChoices(data: APIModalSubmission): Map<string, string[]> {
+  const chosen = new Map<string, string[]>();
+  const visit = (c: unknown) => {
+    if (!c || typeof c !== 'object') return;
+    const o = c as { type?: number; custom_id?: string; values?: unknown; component?: unknown; components?: unknown[] };
+    if (o.type === ComponentType.StringSelect && o.custom_id && Array.isArray(o.values))
+      chosen.set(o.custom_id, o.values.map(String));
+    if (o.component) visit(o.component);
+    o.components?.forEach(visit);
+  };
+  data.components.forEach(visit);
+  return chosen;
 }
 
 /**

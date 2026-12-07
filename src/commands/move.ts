@@ -156,8 +156,17 @@ export function makeMoveCommand(rng: Rng = cryptoRng): Command {
         .filter((m) => m.name.toLowerCase().includes(t))
         .map((m) => ({ name: `${m.name} · Custom`.slice(0, 100), value: `${CUSTOM}${m.slug}` }));
       const moves = searchMoves(table.game, typed).map((m) => ({ name: moveLabel(table.game, m), value: m.id }));
+      // The player's favorite moves come first (marked ★).
+      const favorites = new Set((await myCharacter(interaction, env, table))?.features.favorites ?? []);
+      const isFavorite = (c: { value: string }) => favorites.has(c.value);
+      const first = [...moves, ...customs].filter(isFavorite).map((c) => ({ ...c, name: `★ ${c.name}`.slice(0, 100) }));
+      const rest = { customs: customs.filter((c) => !isFavorite(c)), moves: moves.filter((c) => !isFavorite(c)) };
       // Leave room for game moves: a campaign may have dozens of custom moves.
-      return [...customs.slice(0, Math.max(10, 25 - moves.length)), ...moves].slice(0, 25);
+      return [
+        ...first,
+        ...rest.customs.slice(0, Math.max(10, 25 - first.length - rest.moves.length)),
+        ...rest.moves,
+      ].slice(0, 25);
     },
   };
 }

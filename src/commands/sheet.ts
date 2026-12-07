@@ -45,6 +45,7 @@ import type { Effects } from '../discord/followup.js';
 import { userId } from '../discord/options.js';
 import { EMBED_COLOR, ephemeral, reply } from '../discord/util.js';
 import { cryptoRng, type Rng } from '../engine/dice.js';
+import { favoriteCandidates, favoriteOptions, resolveFavorites } from '../engine/favorites.js';
 import type { CustomMove } from '../engine/moves.js';
 import {
   entries,
@@ -261,7 +262,28 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
         ),
       );
     }
-    if (customMoves.length) {
+    const favorites = resolveFavorites(favoriteCandidates(game, customMoves), character.features.favorites);
+    if (favorites.length) {
+      // The player's own picks replace the Custom moves menu (Edit sheet chooses them).
+      out.push(
+        row(
+          select(
+            id('cmove'),
+            'Your moves…',
+            favorites.map((f) => ({
+              label: f.name.slice(0, 100),
+              value: f.ref,
+              description:
+                f.kind === 'game'
+                  ? rollHint(game, f.move)
+                  : f.move.roll
+                    ? `Roll ${f.move.roll}`.slice(0, 100)
+                    : 'Read the move',
+            })),
+          ),
+        ),
+      );
+    } else if (customMoves.length) {
       out.push(
         row(
           select(
@@ -641,7 +663,7 @@ export async function sheetComponent(
     case 'edit': {
       const character = await getCharacter(env.DB, campaign.id, click.owner);
       if (!character) throw new UserError("This character doesn't exist any more.");
-      return editForm(game, character, true);
+      return editForm(game, character, await listCustomMoves(env.DB, campaign.id), true);
     }
   }
   throw new UserError('That control is no longer supported. Open a new sheet with `/character show`.');
@@ -673,8 +695,36 @@ export async function sheetModal(
   return update(click);
 }
 
-/** /character edit's form: the name and every stat, one per line. `fromSheet` redraws the sheet after. */
-export function editForm(game: Game, character: Character, fromSheet: boolean): APIInteractionResponse {
+/** /character edit's form: the name, every stat (one per line) and the character's favorite moves. `fromSheet` redraws the sheet after. */
+export function editForm(
+  game: Game,
+  character: Character,
+  customMoves: CustomMove[],
+  fromSheet: boolean,
+): APIInteractionResponse {
+  const candidates = favoriteCandidates(game, customMoves);
+  const current = character.features.favorites ?? [];
+  const options = favoriteOptions(candidates, current);
+  const categories = new Map(game.categories.map((c) => [c.id, c.name]));
+  const favorites: ModalField[] = options.length
+    ? [
+        {
+          id: 'favorites',
+          label: 'Your moves',
+          description:
+            candidates.length > options.length
+              ? `The sheet's "Your moves" menu. Only ${options.length} of ${candidates.length} fit here; /move has them all.`
+              : `The sheet's "Your moves" menu, in place of Custom moves.`,
+          multiple: true,
+          values: current,
+          options: options.map((o) => ({
+            label: o.name,
+            value: o.ref,
+            description: o.kind === 'game' ? (categories.get(o.move.category) ?? '') : 'Custom move',
+          })),
+        },
+      ]
+    : [];
   return modal(customId(NAME, 'edit', fromSheet ? 'sheet' : ''), `Edit ${character.name}`, [
     { id: 'name', label: 'Name', required: true, maxLength: 80, value: character.name },
     {
@@ -685,6 +735,7 @@ export function editForm(game: Game, character: Character, fromSheet: boolean): 
       maxLength: 1000,
       value: statLines(game, character),
     },
+    ...favorites,
   ]);
 }
 

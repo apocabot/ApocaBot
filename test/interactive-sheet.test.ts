@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { allGames } from '../src/games/index.js';
 import {
+  autocomplete,
   choose,
   click,
   componentsOf,
@@ -62,7 +63,17 @@ describe('the interactive sheet', () => {
     for (const game of allGames) {
       const who = await tableWithCharacter(game.id);
       await run(who, 'gear', 'add', { text: 'Rope' });
-      const sheet = await run(who, 'character', 'show');
+      const plain = await run(who, 'character', 'show');
+      // Favorite every move the form offers: the "Your moves" menu must fit too.
+      const form = await click(who, control(plain, /^Edit sheet$/));
+      const offered = form.data.components.find((c: any) => c.component.custom_id === 'favorites').component.options;
+      expect(offered.length, game.id).toBeLessThanOrEqual(25);
+      const sheet = await submit(who, form.data.custom_id, {
+        name: 'Hero',
+        stats: '',
+        favorites: offered.map((o: any) => o.value),
+      });
+      expect(componentsOf(sheet).some((c) => c.placeholder === 'Your moves…')).toBe(true);
       const all = componentsOf(sheet);
       expect(all.length, game.id).toBeLessThanOrEqual(40);
       for (const c of all) if (c.custom_id) expect(c.custom_id.length, c.custom_id).toBeLessThanOrEqual(100);
@@ -280,6 +291,61 @@ describe('the interactive sheet', () => {
     );
     await click(who, control(opened, /^Roll \(no Hx\)$/));
     expect(takeFollowUps()[0].embeds[0].description).not.toMatch(/Hx with Lucky/);
+  });
+
+  it('picks favorite moves in Edit sheet; they replace the Custom moves menu and lead /move', async () => {
+    const who = await tableWithCharacter('the-veil');
+    await submit(who, 'custom-move:create:', { name: 'Blade Dance', roll: '+1', text: 'Spin.' });
+    const sheet = await run(who, 'character', 'show');
+    expect(componentsOf(sheet).some((c) => c.placeholder === 'Custom moves…')).toBe(true);
+
+    const form = await click(who, control(sheet, /^Edit sheet$/));
+    const menu = form.data.components.find((c: any) => c.component.custom_id === 'favorites').component;
+    expect(menu.min_values).toBe(0);
+    // The game's moves outside Basic Moves, then custom moves.
+    expect(menu.options.find((o: any) => o.value === 'leverage').description).toBe('Giri and Peripheral Moves');
+    expect(menu.options.at(-1)).toMatchObject({ value: 'custom:blade-dance', description: 'Custom move' });
+    expect(menu.options.some((o: any) => o.value === 'risk')).toBe(false); // a basic move
+
+    takeFollowUps();
+    const saved = await submit(who, form.data.custom_id, {
+      name: 'Hero',
+      stats: '',
+      favorites: ['custom:blade-dance', 'leverage', 'not-a-move'],
+    });
+    expect(saved.type).toBe(UPDATE);
+    expect(takeFollowUps()[0].embeds[0].description).toBe('**Your moves:** Leverage, Blade Dance');
+    const mine = componentsOf(saved).find((c) => c.placeholder === 'Your moves…');
+    expect(mine.options.map((o: any) => [o.value, o.description])).toEqual([
+      ['leverage', 'Roll +Giri'],
+      ['custom:blade-dance', 'Roll 1'],
+    ]);
+    expect(componentsOf(saved).some((c) => c.placeholder === 'Custom moves…')).toBe(false);
+    // The form shows them chosen next time.
+    const again = await click(who, control(saved, /^Edit sheet$/));
+    const chosen = again.data.components.find((c: any) => c.component.custom_id === 'favorites').component.options;
+    expect(chosen.filter((o: any) => o.default).map((o: any) => o.value)).toEqual(['leverage', 'custom:blade-dance']);
+
+    // Leverage opens with its "with…" menu once there's Giri to roll with.
+    await run(who, 'giri', 'add', { name: 'Kenji', amount: 2 });
+    const opened = await choose(who, control(saved, /^Your moves/), ['leverage']);
+    expect(componentsOf(opened).find((c) => /^Roll Leverage with/.test(c.placeholder ?? '')).options).toEqual([
+      { label: 'Kenji (Giri +2)', value: 'Kenji' },
+    ]);
+
+    // /move lists them first.
+    const found = await autocomplete(who, 'move', { name: '' }, 'name');
+    expect(found.slice(0, 2).map((c) => c.name)).toEqual([
+      '★ Leverage · Giri and Peripheral Moves',
+      '★ Blade Dance · Custom',
+    ]);
+
+    // A deleted custom move drops off; choosing none brings back Custom moves.
+    await run(who, 'custom-move', 'delete', { name: 'blade-dance' });
+    const left = await run(who, 'character', 'show');
+    expect(componentsOf(left).find((c) => c.placeholder === 'Your moves…').options).toHaveLength(1);
+    const cleared = await submit(who, form.data.custom_id, { name: 'Hero', stats: '', favorites: [] });
+    expect(componentsOf(cleared).some((c) => c.placeholder === 'Your moves…')).toBe(false);
   });
 
   it('adds a bonus to an opened move’s roll', async () => {

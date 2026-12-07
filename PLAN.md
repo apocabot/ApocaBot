@@ -435,8 +435,11 @@ Slash commands stay either way: they're the quick path and what screen readers h
       friends through `changeRelation`; posted with an Undo that also takes back an XP mark from a
       wrap. Moves with `with:` in the YAML (help or interfere +Hx, +Links, Leverage +Giri) show a
       "Roll … with…" menu of the names on the list, plus "Roll (no Hx)"
-- [ ] Next (medium): favourite moves (each character picks playbook moves for a second menu, in
-      `feature_state`); a GM table view (one read-only message with every character's harm and
+- [x] Favorite moves (branch `favorites`): Edit sheet (and `/character edit`) has a "Your moves"
+      multi-select of the game's non-basic moves and the campaign's custom moves, stored in
+      `feature_state.favorites`. Once some are picked, the sheet's "Your moves…" menu replaces
+      Custom moves; `/move` autocomplete lists them first, marked ★
+- [ ] Next (medium): a GM table view (one read-only message with every character's harm and
       conditions)
 - [ ] Later: pinned sheets that update themselves after slash-command changes (needs the bot
       token in the Worker and a table of posted sheets)
@@ -484,3 +487,4 @@ Slash commands stay either way: they're the quick path and what screen readers h
 - 2026-12-07: Sheet hardening: changes from a sheet are posted publicly even from a private sheet (as `/stat` does), with Undo for numbers. The bot doesn't police XP or levels (the GM's call); visibility is the safeguard. `/move` stays one step (look up and roll) as the quick path; the sheet is the browse-then-roll path.
 - 2026-12-07: Notes are private everywhere (only your own private sheet shows them; `/notes` replies are private; sharing is explicit with `list share:True`). Gear stays public.
 - 2026-12-07: Sheet relation controls: one "<Relation> ±" button per relation, after the stat Change buttons; if it would start a row of its own it joins the bottom row instead (Urban Shadows was at Discord's 40-component limit). A sheet that still goes over drops dividers from the bottom up. Rolling with a relation is marked per move in the YAML (`with: hx`) rather than offered on every move, so the menu only appears where the rules say "roll+Hx". The Veil's Refute (rolling with the Giri someone has _on you_) isn't covered: the bot only stores your Giri on others. Monsterhearts Strings stay `rollable` for `/move with:`, though by the rules a spent String gives +1 rather than adding the count; no move has `with: strings`, so the sheet doesn't offer it.
+- 2026-12-07: The game YAML has no playbook moves (only basic moves plus 4 to 17 others per game), so a character's playbook moves are custom moves, shared by the campaign. Favorite moves let each character pick theirs from the non-basic and custom moves. They are chosen in the Edit sheet form (no room for another button: Monsterhearts' and Urban Shadows' bottom rows are full) and their menu replaces Custom moves rather than adding one (Urban Shadows is at the 40-component limit). US spelling in code and data (`favorites`).
