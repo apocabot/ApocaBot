@@ -351,9 +351,11 @@ A review of all v2 code found 10 issues; all fixed, each with a test in `test/ed
       4,042 campaigns, 5,340 characters, 3,075 gear, 1,130 notes, 1,323 custom moves, matching
       the dry run. Worker `apocabot` at `https://apocabot.apocabot-dev.workers.dev`. The SQL and
       report are in `~/apocabot-dumps/migration-20261206/`, outside the repo.)
-- [ ] Set the production secret: `npx wrangler secret put DISCORD_PUBLIC_KEY --env production`
-      (the production app's public key; until then every interaction gets a 401)
-- [ ] Set the production app's Interactions Endpoint URL; register global commands
+- [x] Set the production secret: `npx wrangler secret put DISCORD_PUBLIC_KEY --env production`
+- [x] `npm run register:prod` (reads `.prod.vars`; refuses any app but 723981824455344180, and
+      the dev scripts refuse that app)
+- [ ] Set the production app's Interactions Endpoint URL to
+      `https://apocabot.apocabot-dev.workers.dev/interactions`; register global commands
 - [ ] Turn off the Message Content intent request in the Developer Portal
 - [ ] Write the README: what the bot does, the commands, and how to self-host (closes #18)
 - [ ] Post an announcement (Patreon and GitHub) explaining the switch from `!` to `/` commands

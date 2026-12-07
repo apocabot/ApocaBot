@@ -1,6 +1,7 @@
 .env
 node_modules
 .dev.vars
+.prod.vars
 .wrangler/
 dumps/
 *.archive.gz

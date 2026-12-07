@@ -27,7 +27,9 @@
     "convert": "tsx scripts/convert-legacy.ts",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:dev": "wrangler d1 migrations apply DB --remote",
-    "migrate:mongo": "tsx scripts/migrate-mongo.ts"
+    "migrate:mongo": "tsx scripts/migrate-mongo.ts",
+    "register:prod": "tsx --env-file=.prod.vars scripts/register-commands.ts --global --production",
+    "preregister:prod": "npm run build:games --silent"
   },
   "engines": {
     "node": ">=22"

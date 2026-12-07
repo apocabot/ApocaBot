@@ -1,0 +1,7 @@
+# Copy to .prod.vars (git-ignored) and fill in from the PRODUCTION Discord application (ApocaBot).
+# Used only by `npm run register:prod`. The Worker's own secret is set with
+# `npx wrangler secret put DISCORD_PUBLIC_KEY --env production`, not from this file.
+# Developer Portal -> ApocaBot -> General Information
+DISCORD_APPLICATION_ID=723981824455344180
+# Developer Portal -> ApocaBot -> Bot -> Reset Token
+DISCORD_TOKEN=

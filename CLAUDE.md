@@ -26,7 +26,8 @@ npm test                 # vitest, inside the Workers runtime
 npm run dev              # wrangler dev on localhost:8787 (reads .dev.vars)
 npm run types            # regenerate worker-configuration.d.ts after changing wrangler.jsonc or .dev.vars names
 npm run register:dev     # register slash commands in DISCORD_DEV_GUILD_ID
-npm run register:global  # register global commands for whichever app .dev.vars points at
+npm run register:global  # register global commands for the dev app (.dev.vars)
+npm run register:prod    # production app's global commands from .prod.vars: only when a person explicitly asks
 npm run deploy           # deploy the dev Worker (apocabot-dev)
 npm run build:games      # validate games/*.yaml and write src/generated/games.ts (pre-hooks run this for you)
 npm run convert -- <game-id> [--force]   # draft games/<id>.yaml from legacy/moves/<id>.js, with a review list
@@ -116,7 +117,8 @@ npx wrangler d1 migrations apply DB --remote --env production   # production D1 
 ## Secrets and data
 
 - Secrets go in `.dev.vars` locally and in `wrangler secret` remotely: `DISCORD_PUBLIC_KEY`,
-  `DISCORD_APPLICATION_ID`, and `DISCORD_TOKEN` (used only by the registration script). Never commit
+  `DISCORD_APPLICATION_ID`, and `DISCORD_TOKEN` (used only by the registration script). The
+  production app's ID and token for registration go in `.prod.vars` (git-ignored). Never commit
   them, and never print them in logs.
 - **MongoDB dumps of v1 data contain Discord user IDs and player-written text.** They live outside
   the repo. `dumps/` is git-ignored; never commit, upload or paste their contents anywhere. Use
