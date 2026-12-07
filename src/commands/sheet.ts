@@ -1197,7 +1197,7 @@ function fitComponents(components: APIComponentInContainer[]): APIComponentInCon
     );
   const out = [...components];
   // From the top: the divider above gear and notes is the one that ends the moves.
-  for (let i = 0; count(out) > MAX_COMPONENTS && i < out.length; ) {
+  for (let i = 0; count(out) > MAX_COMPONENTS && i < out.length;) {
     if (out[i]!.type === ComponentType.Separator) out.splice(i, 1);
     else i++;
   }
