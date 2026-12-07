@@ -3,15 +3,18 @@
  * character's stats and controls to roll, adjust tracks, mark conditions and add gear or notes.
  *
  * Built from the game's YAML, so every game gets a sheet without game-specific code:
- *   modifier stats      -> "Roll a stat" select (and the stat picker for choose-a-stat moves)
- *   counters/tracks/clocks (character and shared) -> − / + buttons
+ *   modifier stats      -> "Roll a stat" select
+ *   counters/tracks/clocks (character and shared) -> a "Change" button per stat, which opens a
+ *                          form for the amount; the change is posted publicly with an Undo button
  *   die stats           -> a "Roll <die>" button
  *   checks with choices -> a multi-select; free-text checks -> "Add condition" + a clear select
- *   basic moves, custom moves -> one select each
+ *   basic moves, custom moves -> one select each; a chosen move opens in the sheet with a Roll
+ *                          button (or a stat menu), so choosing a move never rolls it by accident
  *
  * Every click re-reads the character and redraws the message (UPDATE_MESSAGE), so a sheet is never
  * stale for long and no state is kept between clicks: custom_ids are
- * "character:<action>:<ownerId>|<args>". Rolls are posted for the table as a follow-up message.
+ * "character:<action>:<ownerId>|<args>". Rolls and changes are posted for the table as follow-up
+ * messages, so there's a record of everything done from a sheet (notes are the exception).
  * Only the owner can use the controls.
  */
 import {
@@ -35,22 +38,28 @@ import { getCampaignState, updateCampaignState, type CampaignState } from '../db
 import { getCharacter, updateCharacter, type Character } from '../db/characters.js';
 import { listCustomMoves } from '../db/customMoves.js';
 import { addItem, listItems, type Item } from '../db/items.js';
-import { CUSTOM_ID_MAX, customId, modal, modalValues } from '../discord/components.js';
+import { buttonRow, CUSTOM_ID_MAX, customId, modal, modalValues } from '../discord/components.js';
 import type { Effects } from '../discord/followup.js';
 import { userId } from '../discord/options.js';
-import { EMBED_COLOR, ephemeral } from '../discord/util.js';
+import { EMBED_COLOR, ephemeral, reply } from '../discord/util.js';
 import { cryptoRng, type Rng } from '../engine/dice.js';
 import type { CustomMove } from '../engine/moves.js';
 import { entries, formatEntry, NO_SIDE, sideLabel, type RelationState } from '../engine/relations.js';
 import {
+  applySet,
+  applyShift,
   campaignScope,
+  checkLabel,
   clearCheck,
+  describeChange,
   formatStat,
   markCheck,
   renderSheet,
-  shiftOne,
-  statValue,
   signed,
+  statValue,
+  type Change,
+  type Scope,
+  type StatValues,
 } from '../engine/sheet.js';
 import { spikeMarker } from '../engine/spikes.js';
 import type { AppEnv } from '../env.js';
@@ -66,6 +75,8 @@ const NAME = 'character';
 const MAX_OPTIONS = 25;
 /** Room for gear and notes on the sheet; the rest is in /gear list and /notes list. */
 const MAX_LIST_TEXT = 1200;
+/** Room for an opened move's text; outcomes show when it's rolled. */
+const MAX_MOVE_TEXT = 1500;
 
 type Checks = Extract<Stat, { type: 'checks' }>;
 
@@ -83,8 +94,8 @@ export interface SheetData {
 export interface SheetOptions {
   /** Show the controls (only on the owner's own sheet). */
   interactive: boolean;
-  /** A choose-a-stat move waiting for its stat: the stat select asks for it instead. */
-  pendingMove?: Move;
+  /** A move opened from a move menu (game move id or "custom:<slug>"), shown with its roll control. */
+  openMove?: string;
 }
 
 export async function loadSheet(env: AppEnv, table: Table, ownerId: string): Promise<SheetData | null> {
@@ -137,22 +148,20 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
   out.push(text(body.join('\n\n')));
 
   if (options.interactive) {
-    // Roll a stat, or pick the stat for a pending choose-a-stat move.
-    const pending = options.pendingMove;
-    const stats = pending ? choosableStats(game, pending) : game.stats.filter((s) => s.type === 'modifier');
-    if (stats.length) {
+    const mods = game.stats.filter((s) => s.type === 'modifier');
+    if (mods.length) {
       out.push(
         row(
           select(
-            pending ? id('mstat', pending.id) : id('stat'),
-            pending ? `Roll ${pending.name} with…` : 'Roll a stat…',
-            stats.slice(0, MAX_OPTIONS).map((s) => ({ label: `+${s.label}`, value: s.id })),
+            id('stat'),
+            'Roll a stat…',
+            mods.slice(0, MAX_OPTIONS).map((s) => ({ label: `+${s.label}`, value: s.id })),
           ),
         ),
       );
     }
 
-    // − / + for numbers, and a roll button for dice.
+    // A Change button per number (opens a form for the amount), and a roll button per die.
     const buttons: APIButtonComponent[] = [];
     const adjustable = (s: Stat) => s.type === 'counter' || s.type === 'track' || s.type === 'clock';
     for (const [stats, where] of [
@@ -160,10 +169,7 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
       [game.campaign_stats, 's'],
     ] as const) {
       for (const s of stats.filter(adjustable)) {
-        buttons.push(
-          button(`${s.label} −`, id('adj', where, s.id, '-1')),
-          button(`${s.label} +`, id('adj', where, s.id, '1')),
-        );
+        buttons.push(button(`${s.label} ±`, id('chg', where, s.id)));
       }
     }
     for (const s of game.stats) {
@@ -171,8 +177,7 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
       if (typeof die === 'string')
         buttons.push(button(`Roll ${s.label} (${die})`, id('die', s.id), ButtonStyle.Primary));
     }
-    // Rows of 4 keep each − / + pair together.
-    for (let i = 0; i < buttons.length; i += 4) out.push(row(...buttons.slice(i, i + 4)));
+    for (let i = 0; i < buttons.length; i += 5) out.push(row(...buttons.slice(i, i + 5)));
 
     // Conditions and other boxes.
     for (const s of game.stats) {
@@ -232,6 +237,7 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
         ),
       );
     }
+    if (options.openMove) out.push(...movePanel(data, options.openMove, id));
   }
 
   // Gear and notes
@@ -257,6 +263,37 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
     );
   }
   return out;
+}
+
+/** A move opened from a menu: its text, then Roll (or a stat menu for choose-a-stat moves) and Close. */
+function movePanel(data: SheetData, ref: string, id: (action: string, ...args: string[]) => string) {
+  const { game } = data.table;
+  const custom = ref.startsWith(CUSTOM) ? data.customMoves.find((m) => `${CUSTOM}${m.slug}` === ref) : undefined;
+  const move = custom ? undefined : game.moves.find((m) => m.id === ref);
+  if (!custom && !move) return [];
+  const name = (custom ?? move)!.name;
+  const controls: APIComponentInMessageActionRow[] = [];
+  if (move && (move.roll === 'choose' || (typeof move.roll === 'object' && 'choose' in move.roll))) {
+    const stats = choosableStats(game, move).slice(0, MAX_OPTIONS);
+    controls.push(
+      select(
+        id('roll', ref),
+        `Roll ${name} with…`,
+        stats.map((s) => ({ label: `+${s.label}`, value: s.id })),
+      ),
+    );
+  } else if (move?.roll || custom?.roll) {
+    const how = move ? rollHint(game, move) : `Roll ${custom!.roll}`;
+    controls.push(button(how, id('roll', ref), ButtonStyle.Primary));
+  }
+  const closeRow = row(button('Close', id('sheet')));
+  return [
+    separator(),
+    text(`### ${name}\n${clip((custom ?? move)!.text, MAX_MOVE_TEXT, '/move')}`),
+    ...(controls.length && controls[0]!.type === ComponentType.StringSelect
+      ? [row(controls[0]!), closeRow]
+      : [row(...controls, ...closeRow.components)]),
+  ];
 }
 
 /** "**Hx:** Lucky +2, Bob -1" lines for the game's relations that have entries. */
@@ -316,12 +353,12 @@ async function start(
 }
 
 /** Redraw the sheet in place. */
-async function update(click: Click, pendingMove?: Move): Promise<APIInteractionResponse> {
+async function update(click: Click, openMove?: string): Promise<APIInteractionResponse> {
   const data = await loadSheet(click.env, click.table, click.owner);
   if (!data) throw new UserError("This character doesn't exist any more. Create one with `/character new`.");
   return {
     type: InteractionResponseType.UpdateMessage,
-    data: sheetMessage(data, { interactive: true, pendingMove }),
+    data: sheetMessage(data, { interactive: true, openMove }),
   };
 }
 
@@ -354,18 +391,10 @@ export async function sheetComponent(
       post(click, await runRoll(interaction, env, rng, `+${values[0] ?? ''}`));
       return update(click);
 
-    case 'move': {
-      const ref = values[0] ?? '';
-      const move = game.moves.find((m) => m.id === ref);
-      if (move && (move.roll === 'choose' || (typeof move.roll === 'object' && 'choose' in move.roll))) {
-        return update(click, move); // ask for the stat first
-      }
-      // Moves that don't roll are a lookup: show them only to the player.
-      post(click, await runMove(interaction, env, rng, { ref }), !!move && !move.roll);
-      return update(click);
-    }
+    case 'move': // open the move in the sheet; rolling it is a separate click
+      return update(click, values[0]);
 
-    case 'mstat': // the stat for a pending choose-a-stat move
+    case 'roll': // the opened move's Roll button, or its stat menu
       post(click, await runMove(interaction, env, rng, { ref: a1, stat: values[0] }));
       return update(click);
 
@@ -384,46 +413,62 @@ export async function sheetComponent(
       return update(click);
     }
 
-    case 'adj': {
-      const delta = Number(a3) || 0;
-      if (a1 === 's') {
-        const stat = game.campaign_stats.find((s) => s.id === a2);
-        if (!stat) throw new UserError(`${game.name} has no shared stat \`${a2}\`.`);
-        await updateCampaignState(env.DB, campaign.id, (st) => {
-          const values = { ...st.stats };
-          shiftOne(campaignScope(game), values, stat, delta);
-          return { state: { ...st, stats: values }, result: null };
-        });
-      } else {
-        const stat = game.stats.find((s) => s.id === a2);
-        if (!stat) throw new UserError(`${game.name} has no stat \`${a2}\`.`);
-        await updateCharacter(env.DB, campaign.id, click.owner, (c) => {
-          const values = { ...c.stats };
-          shiftOne(game, values, stat, delta);
-          return { stats: values, result: null };
-        });
-      }
-      return update(click);
+    case 'chg': {
+      const { stat, scope, current } = await numberStat(click, a1, a2);
+      return modal(
+        customId(NAME, 'chg', [click.owner, a1, a2].join('|')),
+        `Change ${stat.label} (now ${formatStat(scope, stat, current)})`,
+        [
+          {
+            id: 'amount',
+            label: 'Amount',
+            description: 'Add or subtract with a sign (-3, +1), or a plain number to set it (12).',
+            required: true,
+            maxLength: 10,
+          },
+          {
+            id: 'note',
+            label: 'Note (optional)',
+            description: 'Shown with the change, e.g. "orc axe".',
+            maxLength: 100,
+          },
+        ],
+      );
     }
+
+    case 'undo':
+      return undo(click, a1, a2, Number(a3), Number(click.args[3]));
 
     case 'checks': {
       const stat = checksStat(game, a1);
       const chosen = stat.choices!.filter((c) => values.includes(c.id)).map((c) => c.id);
-      await updateCharacter(env.DB, campaign.id, click.owner, (c) => ({
+      const updated = await updateCharacter(env.DB, campaign.id, click.owner, (c) => ({
         stats: { ...c.stats, [stat.id]: chosen },
-        result: null,
+        result: (statValue(game, c.stats, stat.id) as string[]) ?? [],
       }));
+      if (updated) {
+        const label = (ids: string[]) => ids.map((i) => checkLabel(stat, i)).join(', ');
+        const marked = chosen.filter((i) => !updated.result.includes(i));
+        const cleared = updated.result.filter((i) => !chosen.includes(i));
+        const parts = [
+          marked.length ? `marked ${label(marked)}` : '',
+          cleared.length ? `cleared ${label(cleared)}` : '',
+        ];
+        if (marked.length || cleared.length)
+          log(click, updated.after.name, `${cap(parts.filter(Boolean).join('; '))}.`);
+      }
       return update(click);
     }
 
     case 'uncheck': {
       const stat = checksStat(game, a1);
-      await updateCharacter(env.DB, campaign.id, click.owner, (c) => {
+      const updated = await updateCharacter<string | null>(env.DB, campaign.id, click.owner, (c) => {
         const marked = (statValue(game, c.stats, stat.id) as string[]) ?? [];
         const entry = marked[Number(values[0])];
         if (entry === undefined) return { result: null };
-        return { stats: clearCheck(game, c.stats, stat, entry).values, result: null };
+        return { stats: clearCheck(game, c.stats, stat, entry).values, result: entry };
       });
+      if (updated?.result) log(click, updated.after.name, `Cleared ${updated.result}.`);
       return update(click);
     }
 
@@ -450,15 +495,17 @@ export async function sheetComponent(
   throw new UserError('That control is no longer supported. Open a new sheet with `/character show`.');
 }
 
-/** Form submissions opened from a sheet (Add gear/note/condition). Edit sheet is handled with /character edit. */
+/** Form submissions opened from a sheet (Change, Add gear/note/condition). Edit sheet is /character edit's. */
 export async function sheetModal(
   interaction: APIModalSubmitInteraction,
   env: AppEnv,
+  action: string,
   payload: string,
   effects: Effects,
 ): Promise<APIInteractionResponse> {
   const click = await start(interaction, env, payload, effects, cryptoRng);
   if (!('args' in click)) return click;
+  if (action === 'chg') return changeNumber(click);
   const { game, campaign } = click.table;
   const [what = '', statId = ''] = click.args;
   const entry = (modalValues(interaction.data).get('text') ?? '').trim();
@@ -467,13 +514,16 @@ export async function sheetModal(
   if (what === 'gear' || what === 'note') {
     const character = await getCharacter(env.DB, campaign.id, click.owner);
     if (!character) throw new UserError("This character doesn't exist any more.");
-    await addItem(env.DB, character.id, what, entry);
+    const item = await addItem(env.DB, character.id, what, entry);
+    // Notes may be private, so only gear is posted.
+    if (what === 'gear') log(click, character.name, `Added gear ${item.position}: ${item.text}`);
   } else {
     const stat = checksStat(game, statId);
-    await updateCharacter(env.DB, campaign.id, click.owner, (c) => ({
+    const updated = await updateCharacter(env.DB, campaign.id, click.owner, (c) => ({
       stats: markCheck(game, c.stats, stat, entry).values,
       result: null,
     }));
+    if (updated) log(click, updated.after.name, `Marked ${entry.slice(0, 100)}.`);
   }
   return update(click);
 }
@@ -510,16 +560,125 @@ export async function sheetAfterEdit(
   interaction: APIModalSubmitInteraction,
   env: AppEnv,
   table: Table,
+  summary: APIInteractionResponse,
+  effects: Effects,
 ): Promise<APIInteractionResponse> {
-  return update({
-    interaction,
-    env,
-    table,
-    owner: userId(interaction),
-    args: [],
-    effects: { followUp() {} },
-    rng: cryptoRng,
-  });
+  const click: Click = { interaction, env, table, owner: userId(interaction), args: [], effects, rng: cryptoRng };
+  post(click, summary);
+  return update(click);
+}
+
+// --- Changing numbers --------------------------------------------------------------------------
+
+/** A number stat on the character ("c") or shared by the table ("s"), with its current values. */
+async function numberStat(click: Click, where: string, statId: string) {
+  const { game, campaign } = click.table;
+  const scope: Scope = where === 's' ? campaignScope(game) : game;
+  const stat = scope.stats.find((s) => s.id === statId);
+  if (!stat || !(stat.type === 'counter' || stat.type === 'track' || stat.type === 'clock')) {
+    throw new UserError(`${game.name} has no \`${statId}\` to change.`);
+  }
+  const current =
+    where === 's'
+      ? (await getCampaignState(click.env.DB, campaign.id)).stats
+      : ((await getCharacter(click.env.DB, campaign.id, click.owner))?.stats ?? {});
+  return { stat, scope, current };
+}
+
+/** The Change form: "-3" / "+1" adds, "12" sets. Posts the change with an Undo button. */
+async function changeNumber(click: Click): Promise<APIInteractionResponse> {
+  const [where = '', statId = ''] = click.args;
+  const { campaign } = click.table;
+  const { stat, scope } = await numberStat(click, where, statId);
+  const form = modalValues((click.interaction as APIModalSubmitInteraction).data);
+  const amount = (form.get('amount') ?? '').replace(/\s+/g, '');
+  const note = (form.get('note') ?? '').trim().slice(0, 100);
+  if (!/^[+-]?\d{1,6}$/.test(amount)) {
+    throw new UserError(`Write an amount like \`-3\` or \`+1\`, or a number like \`12\` to set ${stat.label}.`);
+  }
+  const assignment = [{ token: stat.id, value: amount }];
+  const apply = (values: StatValues) =>
+    /^[+-]/.test(amount) ? applyShift(scope, values, assignment) : applySet(scope, values, assignment);
+
+  let change: Change;
+  let before: StatValues;
+  let after: StatValues;
+  let name: string;
+  if (where === 's') {
+    const done = await updateCampaignState(click.env.DB, campaign.id, (st) => {
+      const applied = apply(st.stats);
+      return { state: { ...st, stats: applied.values }, result: applied.changes[0]! };
+    });
+    ({ result: change } = done);
+    before = done.before.stats;
+    after = done.after.stats;
+    name = (await getCharacter(click.env.DB, campaign.id, click.owner))?.name ?? 'Someone';
+  } else {
+    const done = await updateCharacter<Change>(click.env.DB, campaign.id, click.owner, (c) => {
+      const applied = apply(c.stats);
+      return { stats: applied.values, result: applied.changes[0]! };
+    });
+    if (!done) throw new UserError("This character doesn't exist any more.");
+    change = done.result;
+    before = done.before.stats;
+    after = done.after.stats;
+    name = done.after.name;
+  }
+  if (change.from !== change.to) {
+    const line = `${describeChange(scope, change, before, after)}${where === 's' ? ' (shared)' : ''}`;
+    const undoId = customId(
+      NAME,
+      'undo',
+      [click.owner, where, stat.id, String(change.from), String(change.to)].join('|'),
+    );
+    log(click, name, `${line}${note ? `\n*${note}*` : ''}`, buttonRow('Undo', undoId));
+  }
+  return update(click);
+}
+
+/** Undo on a posted change: puts the old value back if nothing has changed it since. */
+async function undo(
+  click: Click,
+  where: string,
+  statId: string,
+  from: number,
+  to: number,
+): Promise<APIInteractionResponse> {
+  const { campaign } = click.table;
+  const { stat, scope } = await numberStat(click, where, statId);
+  if (!Number.isInteger(from) || !Number.isInteger(to)) throw new UserError("That change can't be undone.");
+  const revert = (values: StatValues) => {
+    if (statValue(scope, values, stat.id) !== to) {
+      throw new UserError(`${stat.label} has changed since then, so I left it alone. Change it from your sheet.`);
+    }
+    return { ...values, [stat.id]: from };
+  };
+  if (where === 's') {
+    await updateCampaignState(click.env.DB, campaign.id, (st) => ({
+      state: { ...st, stats: revert(st.stats) },
+      result: null,
+    }));
+  } else {
+    await updateCharacter(click.env.DB, campaign.id, click.owner, (c) => ({ stats: revert(c.stats), result: null }));
+  }
+  // Strike through the posted change and drop its button.
+  const embed = (click.interaction as APIMessageComponentInteraction).message.embeds[0];
+  return {
+    type: InteractionResponseType.UpdateMessage,
+    data: {
+      embeds: embed ? [{ ...embed, description: `~~${embed.description ?? ''}~~ · undone` }] : [],
+      components: [],
+    },
+  };
+}
+
+/** Post a change for the table, like /stat does. */
+function log(click: Click, name: string, description: string, components?: APIActionRowComponent<APIButtonComponent>) {
+  const message = reply(
+    { author: { name }, description, footer: { text: click.table.game.name } },
+    components ? { components: [components] } : {},
+  );
+  post(click, message);
 }
 
 // --- Helpers -----------------------------------------------------------------------------------

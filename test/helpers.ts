@@ -126,12 +126,12 @@ const effects = { followUp: (data: unknown) => void sentFollowUps.push(data) };
 export const isPrivate = (res: any) => ((res.data.flags ?? 0) & 64) === 64;
 
 /** Click a button with the given custom_id. */
-export async function click(who: Who, customId: string): Promise<any> {
+export async function click(who: Who, customId: string, message: object = {}): Promise<any> {
   const interaction = {
     ...base(who),
     type: InteractionType.MessageComponent,
     data: { component_type: 2, custom_id: customId },
-    message: { id: 'm1' },
+    message: { id: 'm1', embeds: [], ...message },
   };
   return handleInteraction(interaction as any, appEnv(), effects);
 }

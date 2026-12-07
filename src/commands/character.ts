@@ -124,11 +124,13 @@ export const characterCommand: Command = {
   },
 
   async modal({ interaction, env, action, payload, effects }) {
-    if (action === 'add') return sheetModal(interaction, env, payload, effects);
+    if (action === 'add' || action === 'chg') return sheetModal(interaction, env, action, payload, effects);
     const values = modalValues(interaction.data);
     try {
       const saved = await saveEdit(interaction, env, values);
-      return payload === 'sheet' ? sheetAfterEdit(interaction, env, await requireTable(interaction, env)) : saved;
+      return payload === 'sheet'
+        ? sheetAfterEdit(interaction, env, await requireTable(interaction, env), saved, effects)
+        : saved;
     } catch (e) {
       // A failed modal closes the form: give the player back what they typed.
       if (!(e instanceof UserError)) throw e;

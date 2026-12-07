@@ -400,6 +400,12 @@ Slash commands stay either way: they're the quick path and what screen readers h
       follow-up message (`src/discord/followup.ts`); choose-a-stat moves ask for the stat in the
       sheet; text-only moves are shown privately; only the owner can use the controls; other
       players' sheets are read-only
+- [x] Hardening after the first play-test: numbers change through a Change button and a form
+      (`-3`, `+1`, or `12` to set, plus an optional note) instead of ±1 buttons; every change
+      from a sheet (numbers, conditions, gear, the edit form) is posted publicly like `/stat`,
+      numbers with an owner-only Undo that works only if the value hasn't changed since (notes
+      aren't posted); choosing a move opens it in the sheet with Roll / a stat menu and Close,
+      so choosing never rolls; `/move`'s button is now "Roll again"
 - [x] Tests for every game's layout against Discord's limits (`test/interactive-sheet.test.ts`)
 - [ ] Play-test in the dev server (Dungeon World first), then merge to `master`
 
@@ -443,3 +449,4 @@ Slash commands stay either way: they're the quick path and what screen readers h
 | 2026-12-06 | Migrated from the 2026-12-06 export without a fresh dump: the bot was disabled, so v1 data couldn't have changed since then.                                                                                                                                                                                                                                                                                                                                  |
 | 2026-12-07 | Staying on `master` (no rename to `main`). The Mongo dumps stay (Google Drive and local) for a few months in case a migration bug needs re-running; the live Atlas database and Heroku app can be deleted. Production D1 is backed up by Time Travel plus an offline export taken at cutover.                                                                                                                                                                 |
 | 2026-12-07 | Phase 7 sheet: upgrade `/character show` rather than add `/sheet`; two move menus (the game's first category, "Basic Moves", and custom moves), with `/move` for the rest; choose-a-stat moves ask for the stat inside the sheet; owner-only controls. Rolling a stat from the sheet behaves like `/roll` (no Veil spikes); moves do apply them.                                                                                                              |
+| 2026-12-07 | Sheet hardening: changes from a sheet are posted publicly even from a private sheet (as `/stat` does), with Undo for numbers. The bot doesn't police XP or levels (the GM's call); visibility is the safeguard. `/move` stays one step (look up and roll) as the quick path; the sheet is the browse-then-roll path.                                                                                                                                          |

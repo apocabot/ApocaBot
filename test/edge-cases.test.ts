@@ -91,7 +91,7 @@ describe('/move with', () => {
     expect(textOf(res)).toContain('create a character with `/character new`');
   });
 
-  it('keeps names with | through the "Roll this move" button', async () => {
+  it('keeps names with | through the "Roll again" button', async () => {
     const who = await tableWithCharacter('apocalypse-world');
     await run(who, 'hx', 'set', { name: 'Doc|Rook', value: 2 });
     const res = await run(who, 'move', undefined, { name: 'help-or-interfere', with: 'Doc|Rook' });

@@ -29,7 +29,7 @@ async function dwSheet() {
 }
 
 describe('the interactive sheet', () => {
-  it('builds controls from the game: stat roll, − / + buttons, damage die, basic moves', async () => {
+  it('builds controls from the game: stat roll, Change buttons, damage die, basic moves', async () => {
     const { sheet } = await dwSheet();
     expect(isPrivate(sheet)).toBe(true);
     expect(textOf(sheet)).toMatch(/^Bramble\nDungeon World\n\*\*STR\*\* \+2/);
@@ -37,12 +37,9 @@ describe('the interactive sheet', () => {
     const statSelect = all.find((c) => c.placeholder === 'Roll a stat…');
     expect(statSelect.options.map((o: any) => o.value)).toEqual(['str', 'dex', 'con', 'int', 'wis', 'cha']);
     expect(all.filter((c) => c.type === 2).map((c) => c.label)).toEqual([
-      'HP −',
-      'HP +',
-      'Level −',
-      'Level +',
-      'XP −',
-      'XP +',
+      'HP ±',
+      'Level ±',
+      'XP ±',
       'Roll Damage (d8)',
       'Add gear',
       'Add note',
@@ -71,7 +68,7 @@ describe('the interactive sheet', () => {
   it('only lets the owner use it, and shows other players’ sheets read-only', async () => {
     const { who, sheet } = await dwSheet();
     const other = { ...who, user: 'u2' };
-    const res = await click(other, control(sheet, /^HP \+$/));
+    const res = await click(other, control(sheet, /^HP ±$/));
     expect(isPrivate(res)).toBe(true);
     expect(textOf(res)).toContain("This is **Bramble**'s sheet");
     const theirs = await run(other, 'character', 'show', { player: 'u1' });
@@ -79,12 +76,39 @@ describe('the interactive sheet', () => {
     expect(componentsOf(theirs).some((c) => c.type === 1)).toBe(false);
   });
 
-  it('adjusts numbers in place', async () => {
+  it('changes numbers through a form, posts the change, and can undo it', async () => {
     const { who, sheet } = await dwSheet();
-    const res = await click(who, control(sheet, /^HP −$/));
-    expect(res.type).toBe(UPDATE);
-    expect(textOf(res)).toContain('**HP:** 9');
-    expect(textOf(await click(who, control(sheet, /^XP \+$/)))).toContain('**XP:** 1 / 8');
+    const form = await click(who, control(sheet, /^HP ±$/));
+    expect(form.type).toBe(MODAL);
+    expect(form.data.title).toBe('Change HP (now 10)');
+    takeFollowUps();
+
+    const hit = await submit(who, form.data.custom_id, { amount: '-3', note: 'orc axe' });
+    expect(hit.type).toBe(UPDATE);
+    expect(textOf(hit)).toContain('**HP:** 7');
+    const [post] = takeFollowUps();
+    expect(post.flags).toBeUndefined(); // public, even from a private sheet
+    expect(post.embeds[0].description).toMatch(/HP:\*\* 10 → 7\n\*orc axe\*/);
+    const undoId = post.components[0].components[0].custom_id;
+
+    expect(textOf(await submit(who, form.data.custom_id, { amount: '12' }))).toContain('**HP:** 12');
+    expect(textOf(await submit(who, form.data.custom_id, { amount: 'lots' }))).toMatch(/Write an amount/);
+    takeFollowUps();
+
+    // HP changed since, so the first change can't be undone any more.
+    expect(textOf(await click(who, undoId))).toMatch(/HP has changed since/);
+    const set = await submit(who, form.data.custom_id, { amount: '-2' });
+    expect(textOf(set)).toContain('**HP:** 10');
+    const undone = await click(who, takeFollowUps()[0].components[0].components[0].custom_id, {
+      embeds: [{ description: '**HP:** 12 → 10' }],
+    });
+    expect(undone.type).toBe(UPDATE);
+    expect(undone.data.embeds[0].description).toBe('~~**HP:** 12 → 10~~ · undone');
+    expect(undone.data.components).toEqual([]);
+    expect(textOf(await run(who, 'character', 'show'))).toContain('**HP:** 12');
+
+    // Undo is the owner's only.
+    expect(textOf(await click({ ...who, user: 'u2' }, undoId))).toContain("This is **Bramble**'s sheet");
   });
 
   it('rolls a stat or a move for the table and redraws the sheet', async () => {
@@ -96,8 +120,15 @@ describe('the interactive sheet', () => {
     expect(post.flags).toBeUndefined();
     expect(post.embeds[0].title).toBe('🎲 2d6+str');
 
-    await choose(who, control(sheet, /^Basic Moves/), ['hack-and-slash']);
-    expect(takeFollowUps()[0].embeds[0].title).toBe('Hack and Slash');
+    const opened = await choose(who, control(sheet, /^Basic Moves/), ['hack-and-slash']);
+    expect(opened.type).toBe(UPDATE);
+    expect(takeFollowUps()).toHaveLength(0); // opening a move doesn't roll it
+    expect(textOf(opened)).toContain('Hack and Slash\nWhen you attack');
+    const rolled2 = await click(who, control(opened, /^Roll \+STR$/));
+    expect(textOf(rolled2)).not.toContain('When you attack'); // closed after rolling
+    const [move] = takeFollowUps();
+    expect(move.embeds[0].title).toBe('Hack and Slash');
+    expect(move.components[0].components[0].label).toBe('Roll again');
 
     await click(who, control(sheet, /^Roll Damage/));
     expect(takeFollowUps()[0].embeds[0].description).toMatch(/DAM d8 \(\d\)/);
@@ -109,30 +140,44 @@ describe('the interactive sheet', () => {
     const asking = await choose(who, control(sheet, /^Basic Moves/), ['defy-danger']);
     expect(asking.type).toBe(UPDATE);
     expect(takeFollowUps()).toHaveLength(0);
-    const picker = componentsOf(asking).find((c) => c.placeholder === 'Roll Defy Danger with…');
-    await choose(who, picker.custom_id, ['dex']);
+    expect(componentsOf(asking).some((c) => c.label === 'Close')).toBe(true);
+    await choose(who, control(asking, /^Roll Defy Danger with/), ['dex']);
     expect(takeFollowUps()[0].embeds[0].description).toMatch(/DEX \(1\)/);
   });
 
-  it('shows custom moves in their own menu, and text-only moves privately', async () => {
+  it('opens custom moves from their own menu; text-only moves have just Close', async () => {
     const { who } = await dwSheet();
     await submit(who, 'custom-move:create:', { name: 'Old Lore', roll: '', text: 'Tell us a story.' });
+    await submit(who, 'custom-move:create:', { name: 'Fly High', roll: '+wis', text: 'Take to the air.' });
     const sheet = await run(who, 'character', 'show');
     takeFollowUps();
-    await choose(who, control(sheet, /^Custom moves/), ['custom:old-lore']);
-    const [post] = takeFollowUps();
-    expect(post.embeds[0].description).toContain('Tell us a story.');
+    const lore = await choose(who, control(sheet, /^Custom moves/), ['custom:old-lore']);
+    expect(textOf(lore)).toContain('Old Lore\nTell us a story.');
+    expect(
+      componentsOf(lore)
+        .filter((c) => c.type === 2 && /^(Roll (?!Damage)|Close)/.test(c.label))
+        .map((c) => c.label),
+    ).toEqual(['Close']);
+    const fly = await choose(who, control(sheet, /^Custom moves/), ['custom:fly-high']);
+    await click(who, control(fly, /^Roll \+wis$/));
+    expect(takeFollowUps()[0].embeds[0].title).toBe('Fly High');
+    expect(textOf(await click(who, control(lore, /^Close$/)))).not.toContain('Tell us a story.');
   });
 
   it('marks fixed conditions and changes shared stats (Masks)', async () => {
     const who = await tableWithCharacter('masks');
     const sheet = await run(who, 'character', 'show');
+    takeFollowUps();
     const marked = await choose(who, control(sheet, /^Conditions/), ['angry', 'insecure']);
+    expect(takeFollowUps()[0].embeds[0].description).toBe('Marked Angry, Insecure.');
     expect(textOf(marked)).toContain('**Conditions:** Angry, Insecure');
     const conditions = componentsOf(marked).find((c) => c.placeholder === 'Conditions…');
     expect(conditions.options.filter((o: any) => o.default).map((o: any) => o.value)).toEqual(['angry', 'insecure']);
-    expect(textOf(await click(who, control(sheet, /^Team \+$/)))).toContain('**Team (shared):** 1');
-    expect(textOf(await choose(who, control(marked, /^Conditions/), []))).toContain('**Conditions:** —');
+    const team = await click(who, control(sheet, /^Team ±$/));
+    expect(textOf(await submit(who, team.data.custom_id, { amount: '+2' }))).toContain('**Team (shared):** 2');
+    expect(takeFollowUps()[0].embeds[0].description).toBe('**Team:** 0 → 2 (shared)');
+    expect(textOf(await choose(who, control(marked, /^Conditions/), ['angry']))).toContain('**Conditions:** Angry');
+    expect(takeFollowUps()[0].embeds[0].description).toBe('Cleared Insecure.');
   });
 
   it('adds and clears free-text conditions (Monsterhearts)', async () => {
@@ -150,22 +195,29 @@ describe('the interactive sheet', () => {
   it('counts The Veil’s spikes from moves rolled on the sheet', async () => {
     const who = await tableWithCharacter('the-veil');
     const sheet = await run(who, 'character', 'show');
-    const asking = await choose(who, control(sheet, /^Basic Moves/), ['risk']);
-    const rolled = await choose(who, control(asking, /^Roll Risk with/), ['mad']);
+    const opened = await choose(who, control(sheet, /^Basic Moves/), ['risk']);
+    const rolled = await choose(who, control(opened, /^Roll Risk with/), ['mad']);
     expect(textOf(rolled)).toMatch(/\*\*Mad\*\* 0 •/);
   });
 
   it('adds gear and notes and edits the sheet through forms', async () => {
     const { who, sheet } = await dwSheet();
     const gearForm = await click(who, control(sheet, /^Add gear$/));
+    takeFollowUps();
     const withGear = await submit(who, gearForm.data.custom_id, { text: 'Lantern' });
     expect(textOf(withGear)).toContain('**Gear**\n1. Lantern');
+    expect(takeFollowUps()[0].embeds[0].description).toBe('Added gear 1: Lantern');
+    const noteForm = await click(who, control(sheet, /^Add note$/));
+    await submit(who, noteForm.data.custom_id, { text: 'A secret' });
+    expect(takeFollowUps()).toHaveLength(0); // notes aren't posted
 
     const editForm = await click(who, control(sheet, /^Edit sheet$/));
     expect(editForm.type).toBe(MODAL);
     expect(editForm.data.custom_id).toBe('character:edit:sheet');
+    takeFollowUps();
     const edited = await submit(who, editForm.data.custom_id, { name: 'Bramble the Bold', stats: 'str +3' });
     expect(edited.type).toBe(UPDATE);
+    expect(takeFollowUps()[0].embeds[0].description).toContain('**Name:** Bramble → Bramble the Bold');
     expect(textOf(edited)).toMatch(/^Bramble the Bold\n[\s\S]*\*\*STR\*\* \+3/);
   });
 });

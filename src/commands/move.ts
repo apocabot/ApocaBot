@@ -102,7 +102,7 @@ export function makeMoveCommand(rng: Rng = cryptoRng): Command {
       });
     },
 
-    /** "Roll this move": the clicker rolls the same move with the same stat and bonus. */
+    /** "Roll again": the clicker rolls the same move with the same stat and bonus. */
     button({ interaction, env, payload }) {
       const [ref = '', stat = '', bonus = '', withName = ''] = payload.split('|').map(unescapeField);
       return runMove(interaction, env, rng, {
@@ -192,7 +192,7 @@ export async function runMove(interaction: APIInteraction, env: AppEnv, rng: Rng
     result.kind === 'text'
       ? undefined
       : buttonRow(
-          'Roll this move',
+          'Roll again',
           customId('move', 'roll', [ref, req.stat ?? '', req.bonus ?? '', req.with ?? ''].map(escapeField).join('|')),
         );
   return reply(
