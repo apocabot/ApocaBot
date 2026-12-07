@@ -127,7 +127,7 @@ describe('/mark and /clear', () => {
     await run(who, 'mark', undefined, { what: 'night' });
     expect(textOf(await run(who, 'character', 'show'))).toMatch(/Faction marks:\*\* Night/);
     await run(who, 'stat', 'set', { values: 'corruption 5' });
-    expect(textOf(await run(who, 'clear', undefined, { what: 'corruption' }))).toMatch(/5 \/ 5 · .* → 0 \/ 5/);
+    expect(textOf(await run(who, 'clear', undefined, { what: 'corruption' }))).toMatch(/5 \/ 5 \(.*\) → 0 \/ 5/);
   });
 });
 
@@ -144,8 +144,8 @@ describe('stat types', () => {
 
   it('track notes follow thresholds (Monster of the Week)', async () => {
     const who = await tableWithCharacter('motw');
-    expect(textOf(await run(who, 'stat', 'set', { values: 'harm 4' }))).toMatch(/4 \/ 7 · Unstable!/);
-    expect(textOf(await run(who, 'stat', 'shift', { changes: 'harm+3' }))).toMatch(/7 \/ 7 · Dying!/);
+    expect(textOf(await run(who, 'stat', 'set', { values: 'harm 4' }))).toMatch(/4 \/ 7 \(Unstable!\)/);
+    expect(textOf(await run(who, 'stat', 'shift', { changes: 'harm+3' }))).toMatch(/7 \/ 7 \(Dying!\)/);
   });
 
   it('labels cap with a note (Masks) and shared stats belong to the table', async () => {

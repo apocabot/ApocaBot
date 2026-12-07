@@ -131,7 +131,8 @@ export const characterCommand: Command = {
   },
 
   async modal({ interaction, env, action, payload, effects }) {
-    if (action === 'add' || action === 'chg') return sheetModal(interaction, env, action, payload, effects);
+    if (action === 'add' || action === 'chg' || action === 'items')
+      return sheetModal(interaction, env, action, payload, effects);
     const values = modalValues(interaction.data);
     try {
       const saved = await saveEdit(interaction, env, values);

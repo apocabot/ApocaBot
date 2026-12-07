@@ -75,7 +75,7 @@ describe('character lifecycle', () => {
 
     const sheet = await run(who, 'character', 'show');
     expect(isPrivate(sheet)).toBe(true);
-    expect(textOf(sheet)).toContain('**XP:** 3 / 9');
+    expect(textOf(sheet)).toContain('**XP** 3 / 9');
 
     const shared = await run({ ...who, user: 'u2' }, 'character', 'show', { player: who.user, share: true });
     expect(isPrivate(shared)).toBe(false);

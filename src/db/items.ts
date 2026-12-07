@@ -36,12 +36,21 @@ export async function addItem(db: D1Database, characterId: number, kind: ItemKin
   return item;
 }
 
-/** One of a character's items by its id, or null. */
-export async function getItem(db: D1Database, characterId: number, id: number): Promise<Item | null> {
-  return db
-    .prepare('SELECT id, position, text FROM character_items WHERE id = ? AND character_id = ?')
-    .bind(id, characterId)
-    .first<Item>();
+/** Replaces a character's whole list of one kind (the sheet's Edit gear / Edit notes form). */
+export async function replaceItems(
+  db: D1Database,
+  characterId: number,
+  kind: ItemKind,
+  texts: string[],
+): Promise<void> {
+  await db.batch([
+    db.prepare('DELETE FROM character_items WHERE character_id = ? AND kind = ?').bind(characterId, kind),
+    ...texts.map((text, i) =>
+      db
+        .prepare('INSERT INTO character_items (character_id, kind, position, text) VALUES (?, ?, ?, ?)')
+        .bind(characterId, kind, i + 1, text),
+    ),
+  ]);
 }
 
 export async function removeItem(db: D1Database, characterId: number, kind: ItemKind, position: number): Promise<Item> {

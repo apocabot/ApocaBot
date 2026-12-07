@@ -41,7 +41,7 @@ describe('applySet', () => {
 
   it('computes track max from the new level in the same command', () => {
     const { values } = applySet(game, base, parseAssignments('xp 9 lvl 2'));
-    expect(formatStat(game, stat('xp'), values)).toBe('9 / 9 · Level up!');
+    expect(formatStat(game, stat('xp'), values)).toBe('9 / 9 (Level up!)');
   });
 
   it.each([
@@ -86,10 +86,10 @@ describe('applyShift', () => {
 });
 
 describe('renderSheet', () => {
-  it('puts modifiers on one line and shows unset dice as a dash', () => {
+  it('puts modifiers on one line, short values on the next, and shows unset dice as a dash', () => {
     const sheet = renderSheet(game, { ...defaultStats(game), str: 2, cha: -1 });
     expect(sheet.split('\n')[0]).toBe('**STR** +2 · **DEX** 0 · **CON** 0 · **INT** 0 · **WIS** 0 · **CHA** -1');
-    expect(sheet).toContain('**Damage:** —');
-    expect(sheet).toContain('**XP:** 0 / 8');
+    // Short values share the second line.
+    expect(sheet.split('\n')[1]).toBe('**Damage** — · **HP** 0 · **Level** 1 · **XP** 0 / 8');
   });
 });

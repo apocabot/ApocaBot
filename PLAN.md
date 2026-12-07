@@ -426,6 +426,10 @@ Slash commands stay either way: they're the quick path and what screen readers h
 - [x] Bonus −1 / +1 buttons on an opened move (−3 to +3), carried into its Roll control
 - [x] Undo for condition changes and added gear, as well as numbers
 - [x] The Change form takes several stats on a character: `danger+1 savior-1` (one post, one Undo)
+- [x] Layout: short values (counters, tracks, dice) share one line after the stats; clocks and
+      conditions keep their own lines; track notes are in brackets ("5 / 7 (Unstable!)"). Roll
+      buttons for dice sit under the move menus. Edit gear / Edit notes open the whole list in one
+      form (gear one per line, notes separated by blank lines); gear changes are posted (no Undo)
 - [ ] Next session (medium): relation controls on the sheet (Hx, Strings, Debts...); favourite
       moves (each character picks playbook moves for a second menu, in `feature_state`); a GM
       table view (one read-only message with every character's harm and conditions)

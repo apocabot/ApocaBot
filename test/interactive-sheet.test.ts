@@ -47,8 +47,8 @@ describe('the interactive sheet', () => {
       'Level ±',
       'XP ±',
       'Roll Damage (d8)',
-      'Add gear',
-      'Add note',
+      'Edit gear',
+      'Edit notes',
       'Edit sheet',
       'Refresh',
     ]);
@@ -204,7 +204,7 @@ describe('the interactive sheet', () => {
     expect(textOf(await submit(who, form.data.custom_id, { amount: 'danger 1' }))).toMatch(/danger\+1 savior-1/);
   });
 
-  it('undoes conditions and added gear', async () => {
+  it('undoes condition changes', async () => {
     const who = await tableWithCharacter('masks');
     const sheet = await run(who, 'character', 'show');
     takeFollowUps();
@@ -213,12 +213,12 @@ describe('the interactive sheet', () => {
     const undone = await click(who, marked.components[0].components[0].custom_id, { embeds: marked.embeds });
     expect(undone.data.embeds[0].description).toBe('~~Marked Angry.~~ · undone');
     expect(textOf(await run(who, 'character', 'show'))).toContain('**Conditions:** —');
+  });
 
-    const gearForm = await click(who, control(sheet, /^Add gear$/));
-    await submit(who, gearForm.data.custom_id, { text: 'Lantern' });
-    const [gear] = takeFollowUps();
-    await click(who, gear.components[0].components[0].custom_id, { embeds: gear.embeds });
-    expect(textOf(await run(who, 'gear', 'list'))).toMatch(/no gear yet/);
+  it('points to /notes when the notes are too long for one form', async () => {
+    const { who, sheet } = await dwSheet();
+    for (let i = 0; i < 15; i++) await run(who, 'notes', 'add', { text: `${i} ${'y'.repeat(290)}` });
+    expect(textOf(await click(who, control(sheet, /^Edit notes$/)))).toMatch(/too long to edit in one form.*\/notes/);
   });
 
   it('only lets the owner use it, and shows other players’ sheets read-only', async () => {
@@ -242,13 +242,13 @@ describe('the interactive sheet', () => {
 
     const hit = await submit(who, form.data.custom_id, { amount: '-3', note: 'orc axe' });
     expect(hit.type).toBe(UPDATE);
-    expect(textOf(hit)).toContain('**HP:** 7');
+    expect(textOf(hit)).toContain('**HP** 7');
     const [post] = takeFollowUps();
     expect(post.flags).toBeUndefined(); // public, even from a private sheet
     expect(post.embeds[0].description).toMatch(/HP:\*\* 10 → 7\n\*orc axe\*/);
     const undoId = post.components[0].components[0].custom_id;
 
-    expect(textOf(await submit(who, form.data.custom_id, { amount: '=12' }))).toContain('**HP:** 12');
+    expect(textOf(await submit(who, form.data.custom_id, { amount: '=12' }))).toContain('**HP** 12');
     expect(textOf(await submit(who, form.data.custom_id, { amount: 'lots' }))).toMatch(/Write `\+1` or `-3`/);
     expect(textOf(await submit(who, form.data.custom_id, { amount: '1' }))).toMatch(/Did you mean `\+1` or `=1`\?/);
     takeFollowUps();
@@ -256,14 +256,14 @@ describe('the interactive sheet', () => {
     // HP changed since, so the first change can't be undone any more.
     expect(textOf(await click(who, undoId))).toMatch(/has changed since/);
     const set = await submit(who, form.data.custom_id, { amount: '-2' });
-    expect(textOf(set)).toContain('**HP:** 10');
+    expect(textOf(set)).toContain('**HP** 10');
     const undone = await click(who, takeFollowUps()[0].components[0].components[0].custom_id, {
       embeds: [{ description: '**HP:** 12 → 10' }],
     });
     expect(undone.type).toBe(UPDATE);
     expect(undone.data.embeds[0].description).toBe('~~**HP:** 12 → 10~~ · undone');
     expect(undone.data.components).toEqual([]);
-    expect(textOf(await run(who, 'character', 'show'))).toContain('**HP:** 12');
+    expect(textOf(await run(who, 'character', 'show'))).toContain('**HP** 12');
 
     // Undo is the owner's only.
     expect(textOf(await click({ ...who, user: 'u2' }, undoId))).toContain("This is **Bramble**'s sheet");
@@ -373,15 +373,26 @@ describe('the interactive sheet', () => {
     expect(textOf(rolled)).toMatch(/\*\*Mad\*\* 0 •/);
   });
 
-  it('adds gear and notes and edits the sheet through forms', async () => {
+  it('edits the whole gear and notes lists in one form, and the sheet through Edit sheet', async () => {
     const { who, sheet } = await dwSheet();
-    const gearForm = await click(who, control(sheet, /^Add gear$/));
+    await run(who, 'gear', 'add', { text: 'Rope' });
+    const gearForm = await click(who, control(sheet, /^Edit gear$/));
+    expect(gearForm.data.components[0].component.value).toBe('Rope');
     takeFollowUps();
-    const withGear = await submit(who, gearForm.data.custom_id, { text: 'Lantern' });
-    expect(textOf(withGear)).toContain('**Gear**\n1. Lantern');
-    expect(takeFollowUps()[0].embeds[0].description).toBe('Added gear 1: Lantern');
-    const noteForm = await click(who, control(sheet, /^Add note$/));
-    await submit(who, noteForm.data.custom_id, { text: 'A secret' });
+    const withGear = await submit(who, gearForm.data.custom_id, { items: 'Lantern\n\n  Torch  \n' });
+    expect(textOf(withGear)).toContain('**Gear**\n1. Lantern\n2. Torch');
+    expect(takeFollowUps()[0].embeds[0].description).toBe('Gear: added Lantern, Torch; removed Rope.');
+
+    await run(who, 'notes', 'add', { text: 'First' });
+    const noteForm = await click(who, control(sheet, /^Edit notes$/), { flags: 32768 | 64 });
+    expect(noteForm.data.components[0].component.value).toBe('First');
+    const withNotes = await submit(
+      who,
+      noteForm.data.custom_id,
+      { items: 'First, now longer\nand on two lines\n\nA secret' },
+      { flags: 32768 | 64 },
+    );
+    expect(textOf(withNotes)).toContain('**Notes**\n1. First, now longer\nand on two lines\n2. A secret');
     expect(takeFollowUps()).toHaveLength(0); // notes aren't posted
 
     const editForm = await click(who, control(sheet, /^Edit sheet$/));

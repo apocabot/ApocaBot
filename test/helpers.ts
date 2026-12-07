@@ -148,7 +148,12 @@ export async function choose(who: Who, customId: string, values: string[], messa
 }
 
 /** Submit a modal as Discord sends it: Label components wrapping text inputs. */
-export async function submit(who: Who, customId: string, values: Record<string, string>): Promise<any> {
+export async function submit(
+  who: Who,
+  customId: string,
+  values: Record<string, string>,
+  message?: object,
+): Promise<any> {
   const interaction = {
     ...base(who),
     type: InteractionType.ModalSubmit,
@@ -159,6 +164,7 @@ export async function submit(who: Who, customId: string, values: Record<string, 
         component: { type: 4, custom_id: id, value },
       })),
     },
+    ...(message ? { message: { id: 'm1', ...message } } : {}),
   };
   return handleInteraction(interaction as any, appEnv(), effects);
 }

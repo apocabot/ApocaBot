@@ -249,7 +249,7 @@ export function formatStat(scope: Scope, stat: Stat, values: StatValues): string
       const n = v as number;
       const max = trackMax(scope, stat, values);
       const note = thresholdNote(stat.notes, n) ?? (stat.full_note && n >= max ? stat.full_note : undefined);
-      return `${n} / ${max}${note ? ` · ${note}` : ''}`;
+      return `${n} / ${max}${note ? ` (${note})` : ''}`;
     }
     default:
       return String(v);
@@ -269,15 +269,23 @@ export function signed(n: number): string {
   return n > 0 ? `+${n}` : String(n);
 }
 
-/** Sheet body: modifiers on one line, then one line per other stat. `decorate` adds to a stat's value. */
+/**
+ * Sheet body: modifiers on one line, then short values (counters, tracks, dice) on one line, then
+ * one line each for long values (harm clocks, conditions). `decorate` adds to a modifier's value.
+ */
 export function renderSheet(scope: Scope, values: StatValues, decorate: (s: Stat) => string = () => ''): string {
-  const mods = scope.stats.filter((s) => s.type === 'modifier');
-  const others = scope.stats.filter((s) => s.type !== 'modifier');
+  const short = (s: Stat) => s.type === 'counter' || s.type === 'track' || s.type === 'die';
+  const inline = (stats: Stat[], extra: (s: Stat) => string = () => '') =>
+    stats.length ? [stats.map((s) => `**${s.label}** ${formatStat(scope, s, values)}${extra(s)}`).join(' · ')] : [];
   return [
-    ...(mods.length
-      ? [mods.map((s) => `**${s.label}** ${formatStat(scope, s, values)}${decorate(s)}`).join(' · ')]
-      : []),
-    ...others.map((s) => `**${s.label}:** ${formatStat(scope, s, values)}`),
+    ...inline(
+      scope.stats.filter((s) => s.type === 'modifier'),
+      decorate,
+    ),
+    ...inline(scope.stats.filter(short)),
+    ...scope.stats
+      .filter((s) => s.type !== 'modifier' && !short(s))
+      .map((s) => `**${s.label}:** ${formatStat(scope, s, values)}`),
   ].join('\n');
 }
 

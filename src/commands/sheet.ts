@@ -37,7 +37,7 @@ import {
 import { getCampaignState, updateCampaignState, type CampaignState } from '../db/campaigns.js';
 import { getCharacter, updateCharacter, type Character } from '../db/characters.js';
 import { listCustomMoves } from '../db/customMoves.js';
-import { addItem, getItem, listItems, removeFound, type Item } from '../db/items.js';
+import { listItems, MAX_ITEMS, replaceItems, type Item, type ItemKind } from '../db/items.js';
 import { buttonRow, CUSTOM_ID_MAX, customId, modal, modalValues } from '../discord/components.js';
 import type { Effects } from '../discord/followup.js';
 import { userId } from '../discord/options.js';
@@ -176,7 +176,7 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
       );
     }
 
-    // A Change button per number (opens a form for the amount), and a roll button per die. Buttons,
+    // A Change button per number (opens a form for the amount). Buttons,
     // not a menu: a menu that opens a form stays stuck on its choice if the form is cancelled.
     const buttons: APIButtonComponent[] = [];
     const adjustable = (s: Stat) => s.type !== 'die' && s.type !== 'checks';
@@ -187,11 +187,6 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
       for (const s of stats.filter(adjustable)) {
         buttons.push(button(`${s.label} ±`, id('chg', where, s.id)));
       }
-    }
-    for (const s of game.stats) {
-      const die = s.type === 'die' ? statValue(game, character.stats, s.id) : undefined;
-      if (typeof die === 'string')
-        buttons.push(button(`Roll ${s.label} (${die})`, id('die', s.id), ButtonStyle.Primary));
     }
     for (let i = 0; i < buttons.length; i += 5) out.push(row(...buttons.slice(i, i + 5)));
 
@@ -260,6 +255,12 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
         ),
       );
     }
+    // Dice rolled right after a move (Dungeon World damage): one click, next to the moves.
+    const dice = game.stats.flatMap((s) => {
+      const die = s.type === 'die' ? statValue(game, character.stats, s.id) : undefined;
+      return typeof die === 'string' ? [button(`Roll ${s.label} (${die})`, id('die', s.id), ButtonStyle.Primary)] : [];
+    });
+    if (dice.length) out.push(row(...dice.slice(0, 5)));
     if (options.openMove) out.push(...movePanel(data, options.openMove, options.bonus ?? 0, id));
   }
 
@@ -277,8 +278,8 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
     const freeText = game.stats.find((s): s is Checks => s.type === 'checks' && !s.choices);
     out.push(
       row(
-        button('Add gear', id('add', 'gear')),
-        button('Add note', id('add', 'note')),
+        button('Edit gear', id('items', 'gear')),
+        button('Edit notes', id('items', 'note')),
         ...(freeText ? [button(`Add ${singular(freeText.label)}`, id('add', 'check', freeText.id))] : []),
         button('Edit sheet', id('edit')),
         button('Refresh', id('sheet')),
@@ -552,15 +553,35 @@ export async function sheetComponent(
     }
 
     case 'add': {
-      const what = a1 === 'gear' ? 'gear' : a1 === 'note' ? 'note' : 'check';
-      const label = what === 'check' ? singular(checksStat(game, a2).label) : what;
+      // Add a free-text condition (Monsterhearts)
+      const label = singular(checksStat(game, a2).label);
       return modal(clickId(click, 'add', ...click.args), `Add ${label}`, [
+        { id: 'text', label: cap(label), required: true, maxLength: 100 },
+      ]);
+    }
+
+    case 'items': {
+      // Edit the whole gear or notes list in one form.
+      const kind: ItemKind = a1 === 'note' ? 'note' : 'gear';
+      const character = await getCharacter(env.DB, campaign.id, click.owner);
+      if (!character) throw new UserError("This character doesn't exist any more.");
+      const current = joinItems(kind, await listItems(env.DB, character.id, kind));
+      if (current.length > MAX_LIST_FIELD) {
+        throw new UserError(
+          `Your ${kind === 'note' ? 'notes are' : 'gear is'} too long to edit in one form. Use \`/${kind === 'note' ? 'notes' : 'gear'}\` to change entries one at a time.`,
+        );
+      }
+      return modal(clickId(click, 'items', kind), kind === 'note' ? 'Edit notes' : 'Edit gear', [
         {
-          id: 'text',
-          label: cap(label),
-          required: true,
-          paragraph: what === 'note',
-          maxLength: what === 'check' ? 100 : 300,
+          id: 'items',
+          label: kind === 'note' ? 'Notes' : 'Gear',
+          description:
+            kind === 'note'
+              ? 'Leave a blank line between notes. Only you see your notes.'
+              : 'One item per line. Delete a line to remove it.',
+          paragraph: true,
+          value: current,
+          maxLength: MAX_LIST_FIELD,
         },
       ]);
     }
@@ -574,7 +595,7 @@ export async function sheetComponent(
   throw new UserError('That control is no longer supported. Open a new sheet with `/character show`.');
 }
 
-/** Form submissions opened from a sheet (Change, Add gear/note/condition). Edit sheet is /character edit's. */
+/** Form submissions opened from a sheet (Change, Edit gear/notes, Add condition). Edit sheet is /character edit's. */
 export async function sheetModal(
   interaction: APIModalSubmitInteraction,
   env: AppEnv,
@@ -585,27 +606,17 @@ export async function sheetModal(
   const click = await start(interaction, env, payload, effects, cryptoRng);
   if (!('args' in click)) return click;
   if (action === 'chg') return changeNumber(click);
+  if (action === 'items') return saveItems(click);
   const { game, campaign } = click.table;
-  const [what = '', statId = ''] = click.args;
+  const [, statId = ''] = click.args;
   const entry = (modalValues(interaction.data).get('text') ?? '').trim();
   if (!entry) throw new UserError('Write something to add.');
-
-  if (what === 'gear' || what === 'note') {
-    const character = await getCharacter(env.DB, campaign.id, click.owner);
-    if (!character) throw new UserError("This character doesn't exist any more.");
-    const item = await addItem(env.DB, character.id, what, entry);
-    // Notes may be private, so only gear is posted.
-    if (what === 'gear') {
-      log(click, character.name, `Added gear ${item.position}: ${item.text}`, undoRow(click, 'g', String(item.id)));
-    }
-  } else {
-    const stat = checksStat(game, statId);
-    const updated = await updateCharacter(env.DB, campaign.id, click.owner, (c) => ({
-      stats: markCheck(game, c.stats, stat, entry).values,
-      result: null,
-    }));
-    if (updated) log(click, updated.after.name, `Marked ${entry.slice(0, 100)}.`);
-  }
+  const stat = checksStat(game, statId);
+  const updated = await updateCharacter(env.DB, campaign.id, click.owner, (c) => ({
+    stats: markCheck(game, c.stats, stat, entry).values,
+    result: null,
+  }));
+  if (updated) log(click, updated.after.name, `Marked ${entry.slice(0, 100)}.`);
   return update(click);
 }
 
@@ -649,6 +660,49 @@ export async function sheetAfterEdit(
     summary.type === InteractionResponseType.ChannelMessageWithSource &&
     summary.data?.embeds?.[0]?.description !== 'No changes.';
   if (changed) post(click, summary);
+  return update(click);
+}
+
+// --- Gear and notes -----------------------------------------------------------------------------
+
+/** A form field holds at most 4000 characters. */
+const MAX_LIST_FIELD = 4000;
+/** Longest entry the list form accepts (/gear add and /notes add take 300; migrated notes are longer). */
+const MAX_ENTRY = 1500;
+
+/** Gear is one item per line; notes may span lines, so they're separated by a blank line. */
+function joinItems(kind: ItemKind, items: Item[]): string {
+  return items.map((i) => i.text).join(kind === 'note' ? '\n\n' : '\n');
+}
+
+function splitItems(kind: ItemKind, text: string): string[] {
+  return text
+    .split(kind === 'note' ? /\n\s*\n/ : /\n/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+}
+
+/** Saves the Edit gear / Edit notes form: the list becomes what's in the form. Gear changes are posted. */
+async function saveItems(click: Click): Promise<APIInteractionResponse> {
+  const kind: ItemKind = click.args[0] === 'note' ? 'note' : 'gear';
+  const { campaign } = click.table;
+  const texts = splitItems(kind, modalValues((click.interaction as APIModalSubmitInteraction).data).get('items') ?? '');
+  if (texts.length > MAX_ITEMS) throw new UserError(`That's ${texts.length} entries; the most is ${MAX_ITEMS}.`);
+  const long = texts.find((t) => t.length > MAX_ENTRY);
+  if (long) throw new UserError(`Entries can be at most ${MAX_ENTRY} characters ("${long.slice(0, 40)}…" is longer).`);
+  const character = await getCharacter(click.env.DB, campaign.id, click.owner);
+  if (!character) throw new UserError("This character doesn't exist any more.");
+  const before = (await listItems(click.env.DB, character.id, kind)).map((i) => i.text);
+  await replaceItems(click.env.DB, character.id, kind, texts);
+  if (kind === 'gear') {
+    const added = texts.filter((t) => !before.includes(t));
+    const removed = before.filter((t) => !texts.includes(t));
+    const parts = [
+      added.length ? `added ${added.join(', ')}` : '',
+      removed.length ? `removed ${removed.join(', ')}` : '',
+    ].filter(Boolean);
+    if (parts.length) log(click, character.name, clip(`Gear: ${parts.join('; ')}.`, 1000, '/gear list'));
+  }
   return update(click);
 }
 
@@ -786,7 +840,6 @@ function undoRow(click: Click, kind: string, ...args: string[]) {
  * Undo on a posted change. Puts things back only if nothing has changed them since:
  *   n|<where>|<stat>:<from>:<to>,...   numbers
  *   k|<stat>|<marked ids>|<cleared ids>  fixed-choice checks (ids joined with ".")
- *   g|<item id>                         added gear
  */
 async function undo(click: Click): Promise<APIInteractionResponse> {
   const { game, campaign } = click.table;
@@ -837,11 +890,6 @@ async function undo(click: Click): Promise<APIInteractionResponse> {
         .filter((i) => (current.includes(i) && !marked.includes(i)) || cleared.includes(i));
       return { stats: { ...ch.stats, [stat.id]: next }, result: null };
     });
-  } else if (kind === 'g') {
-    const character = await getCharacter(click.env.DB, campaign.id, click.owner);
-    const item = character ? await getItem(click.env.DB, character.id, Number(a)) : null;
-    if (!character || !item) throw new UserError(changed);
-    await removeFound(click.env.DB, character.id, 'gear', item);
   } else {
     throw new UserError("That change can't be undone.");
   }
