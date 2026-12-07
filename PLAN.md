@@ -356,8 +356,9 @@ A review of all v2 code found 10 issues; all fixed, each with a test in `test/ed
       the dev scripts refuse that app)
 - [x] Set the production app's Interactions Endpoint URL to
       `https://apocabot.apocabot-dev.workers.dev/interactions`; register global commands
-- [ ] Turn off the Message Content intent request in the Developer Portal
-- [ ] Write the README: what the bot does, the commands, and how to self-host (closes #18)
+- [x] Turn off the Message Content intent request in the Developer Portal (already off: the
+      request was denied, which started this rebuild)
+- [x] Write the README: what the bot does, the commands, and how to self-host (closes #18)
 - [ ] Post an announcement (Patreon and GitHub) explaining the switch from `!` to `/` commands
 - [ ] Close issues #9, #20, #21 and #22 with notes
 - [ ] Delete `legacy/` from the main branch (it stays in the `v1-final` tag); retire the old database

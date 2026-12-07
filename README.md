@@ -1,60 +1,187 @@
-# ApocaBot - A Discord Bot for PbtA Games
+# ApocaBot: a Discord bot for PbtA games
 
-To add ApocaBot to your Discord server, click [Add ApocaBot](https://discord.com/api/oauth2/authorize?client_id=723981824455344180&permissions=3072&scope=bot). Once the bot is logged in, type `!` in the chat to get started.
+ApocaBot keeps character sheets, rolls moves with your stats, and looks up move text for
+Powered by the Apocalypse games, right in your Discord channel. It doesn't replace your character
+sheet, but it means less flipping through the book and less arithmetic at the table.
 
-ApocaBot is a bot designed to streamline PbtA gameplay on a Discord server by allowing players to create functional in-chat character sheets and deploy their stats for rolls or basic moves. Though it's not intended to fully replace traditional character sheets, ApocaBot lets you focus more on your game and less on referencing the text. ApocaBot currently supports *Apocalypse World 2e, Burned Over (AW Hackbook), Dungeon World, Masks, Monsterhearts, MotW, The Sprawl, The Veil, Uncharted Worlds, and Urban Shadows.* 
+**[Add ApocaBot to your server](https://discord.com/oauth2/authorize?client_id=723981824455344180&permissions=3072&scope=bot+applications.commands)**,
+then type `/` in any channel to see its commands.
+
+Supported games:
+
+| Game                                | Game-specific features                                          |
+| ----------------------------------- | --------------------------------------------------------------- |
+| Apocalypse World (2nd edition)      | Hx, harm clock                                                  |
+| Burned Over (Apocalypse World hack) | Hx, harm clock                                                  |
+| Dungeon World                       | Damage die, HP, level and XP                                    |
+| Masks: A New Generation             | Labels, conditions, Influence, shared Team pool, Potential      |
+| Monsterhearts                       | Strings, conditions, optional XP on a miss                      |
+| Monster of the Week                 | Luck, harm with Unstable/Dying                                  |
+| The Sprawl                          | Links, harm clock, Cred, random NPCs, drones, weapons and corps |
+| The Veil                            | Emotional states with spikes, Giri, shared Prep, generators     |
+| Uncharted Worlds                    | 13+ great successes                                             |
+| Urban Shadows                       | Debts, faction marks, corruption                                |
 
 ### Support
 
-Althought this project is a labor of love, it's still labor. If you'd like to support ApocaBot, access update info, and have a say in which PbtA games get included next, consider [BECOMING A PATRON](https://www.patreon.com/apocabot). Thanks for your support!
+Although this project is a labor of love, it's still labor. If you'd like to support ApocaBot, get
+update news, and have a say in which games come next, consider
+[becoming a patron](https://www.patreon.com/apocabot). Thanks!
+
+## Getting started
+
+1. **Pick a game for the channel:** `/game set game:Dungeon World`. Each channel (or thread) is its
+   own campaign, so you can run different games in different channels.
+2. **Create your character:** `/character new name:Bambino`. Every player makes their own.
+3. **Set your stats:** `/stat set values:str+2 dex+1 con-1 hp 19 dam d8`. Stats you leave out keep
+   their starting values.
+4. **Play:** `/move` and start typing a move's name. ApocaBot shows the move, rolls it with the
+   right stat, and tells you what happens on a 10+, 7–9 or miss.
+
+Character sheets and lists are shown only to you unless you add `share:True`. Rolls are posted for
+the whole table.
+
+### Coming from the old `!` commands
+
+ApocaBot now uses Discord's slash commands: type `/` instead of `!`. Your characters, gear, notes
+and custom moves from the old bot have been carried over to the same channels; run
+`/character show` to see yours. The old prefix setting (`!setprefix`) is gone because slash
+commands don't need one.
+
+| Old command                     | New command                                  |
+| ------------------------------- | -------------------------------------------- |
+| `!setgame`                      | `/game set`                                  |
+| `!newcharacter`                 | `/character new`                             |
+| `!character`                    | `/character show`                            |
+| `!set` / `!shift`               | `/stat set` / `/stat shift`                  |
+| `!roll`                         | `/roll`                                      |
+| `!<move name>`, e.g. `!hack`    | `/move name:hack`                            |
+| `!menu`, `!command?`            | `/move` (the list filters as you type)       |
+| `!gear`, `!notes`               | `/gear`, `/notes`                            |
+| `!newmove`, `!move`, `!movelist` | `/custom-move create`, `/move`, `/custom-move list` |
+| `!session`                      | `/move name:end` (games with an end-of-session move)                  |
 
 ## Commands
 
-For full tutorials, instructions, and special content, visit the [ApocaBot Site](https://www.patreon.com/apocabot).
+### Campaigns
 
-Once the bot is logged in, any command beginning with `!` will activate ApocaBot. First you'll need to select the PbtA game you want to play, with the command `!setgame` followed by the hyphenated game name.  
-EXAMPLE: `!setgame dungeon-world` *or* `!setgame motw`  
+- `/game set game:<game>`: start a campaign of a game in this channel. If the channel already had a
+  campaign, it's kept (not deleted), just no longer used here.
+- `/game info`: what this channel is playing, its options, and any linked channels.
+- `/game option rule:<rule> on:<true|false>`: turn an optional rule on or off, e.g. marking
+  Potential (Masks) or XP (Monsterhearts) on a miss.
+- `/campaign link channel:<#channel>`: play the same campaign in another channel or thread of the
+  same server, with the same characters.
+- `/campaign unlink`: stop playing in this channel. The campaign and its characters are kept.
 
-Once you've selected a game, you'll be able to access the game `!menu`, or `!setprefix` to change the bot prefix (ApocaBot defaults to commands with the prefix `!`). From the menu you can find all the other game commands, and any command information can be looked up with the format `!command?` (prefix/command/?).  
+### Characters and stats
 
-Before you can *use* any of the commands (like `!roll`), you must create a character sheet. If you try to use a command before setting up a character sheet the bot will prompt you to enter `!newcharacter` and learn how to `!set` your stats. After you've done so, you will have access to all the bot commands, dice roller with stat integration, and game info.  
+- `/character new name:<name>`: create your character. Add `replace:True` to start over.
+- `/character show`: your sheet: stats, tracks, conditions, relationships, gear and notes. Use
+  `player:@someone` to see theirs, or `share:True` to post it for everyone.
+- `/character edit`: a form with your name and every stat, one per line.
+- `/character rename name:<name>`
+- `/stat set values:<stats>`: set values, e.g. `str+2 dex-1 hp 19 dam d8` or `harm 2`.
+- `/stat shift changes:<stats>`: add or subtract, e.g. `hp-5 xp+1`. Values stop at their limits,
+  and the bot tells you when they do.
+- `/mark what:<thing>` and `/clear what:<thing>`: mark or clear a condition (Masks `afraid`), a
+  faction (Urban Shadows `night`), a free-text condition (Monsterhearts), or add 1 to a track
+  (`xp`, `corruption`). `/clear` on a track resets it.
 
-### Generic Commands
+Shared stats such as Masks Team and The Veil Prep belong to the whole table: change them with
+`/stat` or `/mark` like any other stat.
 
- * `!newcharacter` - Use this command to create a new blank character or to zero out your character stats. Each player must create their own character. Sometimes creating a new blank character sheet will be necessary for updates in the bot to be visible.
- * `!character` - Enter this command at any time to check on your character stats.
- * `!set stat+value` - To set your character stats, enter the command `!set` followed by all the STAT MODIFIERS you want to set. Use the stat name +/- stat value. Unentered stats will default to zero or their existing value. If you enter `name+nickname` it will enter your Discord Channel nickname.  
- Example: `!set name+bambino str+1 wis+2 cha-1 ... etc`
- * `!shift stat+value` - Use this command to change your character stats by a certain amount. This is useful if you want to subtract from your hp, or when leveling up. The stat will shift up or down by the value amount.  
- Example: `!shift hp-5` will remove 5 from your character's current hp.
- * `!roll` - If you don't specify a die type, the `!roll` command automatically rolls 2d6. You can add any additional number or stat to that roll to handle moves without their own command.  
- EXAMPLE: `!roll +1` *will roll 2d6 and add 1,* `!roll +stat` *will roll 2d6 and add the named stat value from your character sheet.*  
- * `!roll xdy +z` - Use the format !roll xdy +z where x = number of die, y = faces on die, and z = a positive or negative modifier, a stat, another +/-xdy roll, or any combination.  
- EXAMPLE: `!roll 1d8 +1` OR `!roll 3d6 +wis` OR `!roll 1d6 +1d4` OR `!roll 1d10 -1 +str +1d4`
- * `!setprefix` - Use this command followed by `newprefix` and a non-alphanumeric character to set a new bot prefix.  
- EXAMPLE: `!setprefix newprefix$` (will change the bot prefix from ! to $).  
- * `!setgame` - Use this command follloed by the name of the game you'll be playing to change ApocaBot from the current game to a different PbtA game.  
- WARNING: Setting a new game will erase all current character sheets and data. If you'd like to play a different game with ApocaBot and keep all your current data, simply create a new channel or server for your new game and leave the current one as is.  
-EXAMPLE: `!setgame apocalypse-world` *or* `!setgame motw`  
- * `!session` - Enter this command when you've reached the end of a session. It will bring up information about xp, advancement, or any other end-of-session rules.  
+### Moves and dice
 
-### Game-specific Commands
+- `/move name:<move>`: look up a move and roll it if it rolls. Options:
+  - `stat:` for moves where you choose which stat to roll
+  - `bonus:` for extras like `+1`, `-2` or `+1d4`
+  - `with:` to add your Hx, Strings, Links or Giri with someone (e.g. Help or Interfere)
+- `/roll dice:<dice>`: roll anything: `+1`, `+str`, `1d8+2`, `2d6-1+1d4`. With no dice, rolls 2d6.
+  Plain 2d6 rolls show the 10+ / 7–9 / miss result.
 
- * Each PbtA game supported by ApocaBot has commands for all basic and advanced moves. Class-specific moves are not supported (because there are just too many), but can be handled with a simple `!roll +stat` command.  
- * Pledge your support for [ApocaBot on Patreon](https://www.patreon.com/apocabot) (even just $1 a month) for access to the complete moves list for each PbtA game, ability to request edits or flag errors, and to give your input for future PbtA games that will be added to ApocaBot. Thanks for your support!
+Roll results have a **Roll this move** or **Roll again** button. Whoever clicks it rolls with their
+own character.
+
+Rolls also update your sheet when the game says so: The Veil's spikes are counted automatically,
+and with the on-a-miss option on, Masks marks Potential and Monsterhearts marks XP.
+
+### Gear, notes and custom moves
+
+- `/gear` and `/notes`: `list`, `add`, `remove`, `edit`, `move` (reorder) and `clear`.
+- `/custom-move create`: write a move for your campaign in a form: its name, roll (e.g. `+dex`,
+  `2d6+1`, or blank for no roll), text, and outcomes as lines starting `10+`, `7-9` and `6-`.
+  Custom moves show up in `/move` next to the game's moves.
+- `/custom-move edit`, `/custom-move delete`, `/custom-move list`
+
+### Game-specific commands
+
+These only work in games that use them:
+
+- `/hx` (Apocalypse World, Burned Over), `/links` (The Sprawl) and `/giri` (The Veil): `add`,
+  `subtract`, `set`, `remove` and `list` for your score with each character.
+- `/strings` (Monsterhearts) and `/debts` (Urban Shadows): `gain`, `spend`, `remove` and `list`.
+  Debts have two sides: who owes you, and who you owe.
+- `/influence` (Masks): `add`, `remove` and `list`, for who has Influence over you and over whom
+  you have it.
+- `/spike state:<state> spikes:<0-5>` (The Veil): set a state's spikes by hand.
+- `/generate what:<thing>` (The Sprawl, The Veil): random NPCs, drones, weapons and corporations.
+
+## Fixing move text
+
+Every game's moves live in a plain text file under [`games/`](games/), one per game. Spotted a typo
+or a wrong number? You can fix it without any programming: see [games/README.md](games/README.md).
+
+## Running your own copy
+
+ApocaBot runs on [Cloudflare Workers](https://workers.cloudflare.com/) with a
+[D1](https://developers.cloudflare.com/d1/) database; the free plan is enough for a few servers.
+You need Node 22 or newer, a Cloudflare account and a Discord application.
+
+1. In the [Discord Developer Portal](https://discord.com/developers/applications), create an
+   application. Note its application ID and public key, and get a bot token (Bot → Reset Token).
+2. `npm install`, then copy `.dev.vars.example` to `.dev.vars` and fill it in.
+3. `npx wrangler d1 create <name>`, and put the database name and ID in `wrangler.jsonc`.
+4. `npm run db:migrate:dev` to create the tables, then `npm run deploy`.
+5. `npx wrangler secret put DISCORD_PUBLIC_KEY` with your app's public key.
+6. In the Developer Portal, set the Interactions Endpoint URL to your Worker's address plus
+   `/interactions`.
+7. `npm run register:dev` registers the commands in the server in `DISCORD_DEV_GUILD_ID` (instant);
+   `npm run register:global` registers them everywhere.
+
+For development (tests, layout, conventions), see [CLAUDE.md](CLAUDE.md) and [PLAN.md](PLAN.md).
+`npm run check` runs everything CI runs.
+
+## Credits
+
+The games belong to their authors and publishers:
+
+- _Apocalypse World_ by D. Vincent Baker and Meguey Baker
+- _Dungeon World_ by Sage LaTorra and Adam Koebel (CC-BY 3.0), with moves from _The Perilous Wilds_
+  by Jason Lutes
+- _Masks: A New Generation_ by Brendan Conway (Magpie Games)
+- _Monsterhearts_ by Avery Alder
+- _Monster of the Week_ by Michael Sands
+- _The Sprawl_ by Hamish Cameron
+- _The Veil_ by Fraser Simons
+- _Uncharted Worlds_ by Sean Gomes
+- _Urban Shadows_ by Andrew Medeiros and Mark Diaz Truman (Magpie Games)
+- _Burned Over_, a hack of _Apocalypse World_
 
 ## Acknowledgments
 
 Special thanks to the friends and developers who inspired and helped this project:
-* https://github.com/evanfeenstra
-* https://github.com/brandonjackson
-* https://github.com/dyerw
-* https://github.com/duanbailey
-* Tam
-* Dobsonfly
-* Janilyn
-* Rezart
-* AdriaticTitan45
-* Luinger
-* All our supporters on Patreon
-* And many more...
+
+- https://github.com/evanfeenstra
+- https://github.com/brandonjackson
+- https://github.com/dyerw
+- https://github.com/duanbailey
+- Ben Bradford (https://github.com/bzbradford), for the 2026 rebuild
+- Tam
+- Dobsonfly
+- Janilyn
+- Rezart
+- AdriaticTitan45
+- Luinger
+- All our supporters on Patreon
+- And many more...

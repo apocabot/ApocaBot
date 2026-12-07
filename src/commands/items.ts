@@ -47,6 +47,9 @@ const text = (description: string): APIApplicationCommandBasicOption => ({
   max_length: 300,
 });
 
+/** "an item", "a note". */
+const article = (noun: string) => `${/^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun}`;
+
 export function renderItems(items: Item[]): string {
   return items.map((i) => `${i.position}. ${i.text}`).join('\n');
 }
@@ -66,23 +69,23 @@ function makeListCommand(cfg: ListConfig): Command {
             { type: ApplicationCommandOptionType.Boolean, name: 'share', description: 'Post it for the whole channel' },
           ],
         },
-        { type: sub, name: 'add', description: `Add a ${cfg.noun}`, options: [text(`e.g. ${cfg.example}`)] },
+        { type: sub, name: 'add', description: `Add ${article(cfg.noun)}`, options: [text(`e.g. ${cfg.example}`)] },
         {
           type: sub,
           name: 'remove',
-          description: `Remove a ${cfg.noun} by its number`,
+          description: `Remove ${article(cfg.noun)} by its number`,
           options: [number('number', `The ${cfg.noun}'s number in the list`)],
         },
         {
           type: sub,
           name: 'edit',
-          description: `Rewrite a ${cfg.noun}`,
+          description: `Rewrite ${article(cfg.noun)}`,
           options: [number('number', `The ${cfg.noun}'s number in the list`), text('The new text')],
         },
         {
           type: sub,
           name: 'move',
-          description: `Move a ${cfg.noun} to another position`,
+          description: `Move ${article(cfg.noun)} to another position`,
           options: [number('from', 'Its current number'), number('to', 'Its new number')],
         },
         {
