@@ -5,7 +5,11 @@ import {
   ComponentType,
   InteractionContextType,
   InteractionResponseType,
+  MessageFlags,
+  SeparatorSpacingSize,
   type APIButtonComponent,
+  type APIComponentInContainer,
+  type APIInteractionResponseCallbackData,
   type APIInteraction,
   type APIInteractionResponse,
 } from 'discord-api-types/v10';
@@ -15,15 +19,18 @@ import {
   getCampaignState,
   linkChannel,
   previousCampaigns,
+  setGm,
   startCampaign,
   updateCampaignState,
   type PreviousCampaign,
 } from '../db/campaigns.js';
+import { listCharacters, type Character } from '../db/characters.js';
 import { customId } from '../discord/components.js';
 import type { AppEnv } from '../env.js';
-import { campaignScope, formatStat } from '../engine/sheet.js';
+import { campaignScope, formatStat, renderSheet, type StatValues } from '../engine/sheet.js';
+import { spikeMarker } from '../engine/spikes.js';
 import { channelId, parseOptions } from '../discord/options.js';
-import { ephemeral, reply } from '../discord/util.js';
+import { EMBED_COLOR, ephemeral, reply } from '../discord/util.js';
 import { UserError } from '../errors.js';
 import { allGames, getGame, type Game } from '../games/index.js';
 import { findTable, statExample, type Table } from './context.js';
@@ -54,6 +61,31 @@ export const gameCommand: Command = {
         description: 'Go back to a campaign this channel played before (its characters are kept)',
       },
       { type: ApplicationCommandOptionType.Subcommand, name: 'info', description: 'Show what this channel is playing' },
+      {
+        type: ApplicationCommandOptionType.Subcommand,
+        name: 'table',
+        description: "Every character's stats, harm and conditions at a glance",
+        options: [
+          {
+            type: ApplicationCommandOptionType.Boolean,
+            name: 'share',
+            description: 'Post it for everyone (default: only you see it)',
+          },
+        ],
+      },
+      {
+        type: ApplicationCommandOptionType.Subcommand,
+        name: 'gm',
+        description: 'Record who runs this campaign (shown in /game info and /game table)',
+        options: [
+          { type: ApplicationCommandOptionType.User, name: 'player', description: 'The GM' },
+          {
+            type: ApplicationCommandOptionType.Boolean,
+            name: 'clear',
+            description: 'Remove the GM from the campaign',
+          },
+        ],
+      },
       {
         type: ApplicationCommandOptionType.Subcommand,
         name: 'option',
@@ -134,6 +166,42 @@ export const gameCommand: Command = {
       );
     }
 
+    if (opts.subcommand === 'table') {
+      if (!table) throw new UserError("This channel isn't playing a game yet. Pick one with `/game set`.");
+      const [characters, shared] = await Promise.all([
+        listCharacters(env.DB, table.campaign.id),
+        getCampaignState(env.DB, table.campaign.id),
+      ]);
+      const message = tableMessage(table, characters, shared.stats);
+      return {
+        type: InteractionResponseType.ChannelMessageWithSource,
+        data: { ...message, flags: message.flags! | (opts.boolean('share') ? 0 : MessageFlags.Ephemeral) },
+      };
+    }
+
+    if (opts.subcommand === 'gm') {
+      if (!table) throw new UserError("This channel isn't playing a game yet. Pick one with `/game set`.");
+      const gm = table.campaign.gm_user_id;
+      const player = opts.id('player');
+      if (opts.boolean('clear')) {
+        if (player) throw new UserError('Choose a player or `clear`, not both.');
+        if (!gm) return ephemeral('This campaign has no GM recorded.');
+        await setGm(env.DB, table.campaign.id, null);
+        return reply({ description: `<@${gm}> is no longer recorded as this campaign's GM.` });
+      }
+      if (!player) {
+        return ephemeral(
+          gm
+            ? `<@${gm}> runs this campaign. Change it with \`/game gm player:\`, or remove it with \`/game gm clear:True\`.`
+            : 'This campaign has no GM recorded. Record one with `/game gm player:`.',
+        );
+      }
+      if (resolvedUser(interaction, player)?.bot) throw new UserError("A bot can't be the GM.");
+      if (player === gm) return ephemeral(`<@${gm}> is already this campaign's GM.`);
+      await setGm(env.DB, table.campaign.id, player);
+      return reply({ description: `<@${player}> runs this ${table.game.name} campaign.` });
+    }
+
     if (opts.subcommand === 'option') {
       if (!table) throw new UserError("This channel isn't playing a game yet. Pick one with `/game set`.");
       const rule = gameOptions(table.game).find((o) => o.id === opts.string('rule'));
@@ -161,7 +229,8 @@ export const gameCommand: Command = {
       {
         title: game.name,
         description: [
-          `**Characters in this campaign:** ${await countCharacters(env.DB, campaign.id)}`,
+          ...gmLine(campaign.gm_user_id),
+          `**Characters in this campaign:** ${await countCharacters(env.DB, campaign.id)} (see them with \`/game table\`)`,
           ...(await linkedChannels(env.DB, campaign.id)),
           ...(await tableState(game, env.DB, campaign.id)),
           '',
@@ -205,6 +274,7 @@ export const gameCommand: Command = {
         title: `Back to ${game.name}`,
         description: [
           `This channel plays its earlier ${game.name} campaign again, with ${campaign.characters.join(', ')}.`,
+          ...gmLine(campaign.gm_user_id),
           ...(table ? ['', `The ${table.game.name} campaign is kept: \`/game load\` brings it back.`] : []),
         ].join('\n'),
         ...(game.icon ? { thumbnail: { url: game.icon } } : {}),
@@ -230,6 +300,8 @@ async function startNew(interaction: APIInteraction, env: AppEnv, game: Game, ta
     '1. Create your character with `/character new`.',
     `2. Set your stats with \`/stat set\`, for example \`${statExample(game)}\`.`,
     '3. Look up and roll moves with `/move`.',
+    '',
+    'GM: record yourself with `/game gm player:@you`, and see every character with `/game table`.',
   ];
   if (table && left > 0) {
     lines.push(
@@ -250,13 +322,13 @@ function confirmSet(game: Game, table: Table | null, current: number, earlier: P
   const lines: string[] = [];
   if (table && current) {
     lines.push(
-      `This channel is playing **${table.game.name}** (${plural(current, 'character')}). Switching keeps that campaign; \`/game load\` brings it back.`,
+      `This channel is playing **${table.game.name}** (${plural(current, 'character')}${gmSuffix(table.campaign.gm_user_id)}). Switching keeps that campaign; \`/game load\` brings it back.`,
     );
   }
   if (earlier) {
     lines.push(
       '',
-      `This channel has played **${game.name}** before, with ${earlier.characters.join(', ')}. Continue that campaign, or start a new one?`,
+      `This channel has played **${game.name}** before, with ${earlier.characters.join(', ')}${gmSuffix(earlier.gm_user_id)}. Continue that campaign, or start a new one?`,
     );
   }
   const button = (
@@ -323,6 +395,87 @@ async function tableState(game: Game, db: D1Database, campaignId: number): Promi
   );
   return [...stats, ...options];
 }
+
+const gmLine = (gm: string | null) => (gm ? [`**GM:** <@${gm}>`] : []);
+const gmSuffix = (gm: string | null) => (gm ? `, GM <@${gm}>` : '');
+
+function resolvedUser(interaction: APIInteraction, id: string) {
+  const data = interaction.data as { resolved?: { users?: Record<string, { bot?: boolean }> } } | undefined;
+  return data?.resolved?.users?.[id];
+}
+
+/** Discord allows about 4000 characters of text and 40 components in a message. */
+const MAX_TABLE_TEXT = 3900;
+const MAX_TABLE_COMPONENTS = 40;
+/** Room kept for the closing line that names the characters that didn't fit. */
+const TABLE_CLOSING_TEXT = 300;
+
+/**
+ * /game table: one read-only message with every character (name, player, sheet stats) and the
+ * campaign's shared stats. Notes, gear and relationships stay on the sheets. Characters that
+ * don't fit are named at the end.
+ */
+export function tableMessage(
+  table: Table,
+  characters: Character[],
+  shared: StatValues,
+): APIInteractionResponseCallbackData {
+  const { game, campaign } = table;
+  const scope = campaignScope(game);
+  const head = [`## ${game.name}`, ...gmLine(campaign.gm_user_id)];
+  const sharedLines = game.campaign_stats.map((s) => `**${s.label} (shared):** ${formatStat(scope, s, shared)}`);
+  if (!characters.length) head.push('', 'No characters yet. Create one with `/character new`.');
+  const top = [head.join('\n'), ...(sharedLines.length ? [sharedLines.join('\n')] : [])].join('\n\n');
+
+  const components: APIComponentInContainer[] = [text(top)];
+  // The container counts as a component too.
+  const count = () => 1 + components.length;
+  let used = top.length;
+  const left: Character[] = [];
+  for (const [i, c] of characters.entries()) {
+    const body = `### ${c.name} <@${c.user_id}>\n${renderSheet(game, c.stats, (s) => spikeMarker(c.features.spikes, s.id))}`;
+    // Unless this is the last character, keep room for the closing line (a separator and a text).
+    const last = i === characters.length - 1;
+    const textRoom = MAX_TABLE_TEXT - (last ? 0 : TABLE_CLOSING_TEXT);
+    const componentRoom = MAX_TABLE_COMPONENTS - (last ? 0 : 2);
+    if (left.length || used + body.length > textRoom || count() + 2 > componentRoom) {
+      left.push(c);
+      continue;
+    }
+    components.push(separator(), text(body));
+    used += body.length;
+  }
+  if (left.length) components.push(separator(), text(closingLine(left, MAX_TABLE_TEXT - used)));
+  if (count() > MAX_TABLE_COMPONENTS) throw new Error(`/game table has ${count()} components`);
+  return {
+    flags: MessageFlags.IsComponentsV2,
+    components: [{ type: ComponentType.Container, accent_color: EMBED_COLOR, components }],
+    allowed_mentions: { parse: [] },
+  };
+}
+
+/** "Also playing: A, B and 3 more. See them with …", within `room` characters. */
+function closingLine(left: Character[], room: number): string {
+  const end = '. See them with `/character show player:`.';
+  const names: string[] = [];
+  for (const [i, c] of left.entries()) {
+    const rest = left.length - i - 1;
+    const more = rest ? ` and ${rest} more` : '';
+    const line = `-# Also playing: ${[...names, c.name].join(', ')}${more}${end}`;
+    if (line.length > room) break;
+    names.push(c.name);
+  }
+  const rest = left.length - names.length;
+  const list = names.length ? `${names.join(', ')}${rest ? ` and ${rest} more` : ''}` : plural(rest, 'more character');
+  return `-# Also playing: ${list}${end}`;
+}
+
+const text = (content: string) => ({ type: ComponentType.TextDisplay as const, content });
+const separator = () => ({
+  type: ComponentType.Separator as const,
+  divider: true,
+  spacing: SeparatorSpacingSize.Small,
+});
 
 function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`;

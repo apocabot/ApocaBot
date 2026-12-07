@@ -5,6 +5,8 @@ export interface Campaign {
   id: number;
   guild_id: string | null;
   game: string;
+  /** Who runs it, set with /game gm (a record only: it grants nothing). */
+  gm_user_id: string | null;
 }
 
 /** The campaign this channel is playing, or null. Fills in guild_id for campaigns migrated from v1. */
@@ -15,7 +17,7 @@ export async function campaignForChannel(
 ): Promise<Campaign | null> {
   const campaign = await db
     .prepare(
-      `SELECT c.id, c.guild_id, c.game FROM campaign_channels cc
+      `SELECT c.id, c.guild_id, c.game, c.gm_user_id FROM campaign_channels cc
        JOIN campaigns c ON c.id = cc.campaign_id WHERE cc.channel_id = ?`,
     )
     .bind(channelId)
@@ -71,7 +73,9 @@ export async function startCampaign(
 ): Promise<Campaign> {
   const [, inserted] = await db.batch<Campaign>([
     rememberCurrent(db, channelId),
-    db.prepare('INSERT INTO campaigns (guild_id, game) VALUES (?, ?) RETURNING id, guild_id, game').bind(guildId, game),
+    db
+      .prepare('INSERT INTO campaigns (guild_id, game) VALUES (?, ?) RETURNING id, guild_id, game, gm_user_id')
+      .bind(guildId, game),
     db
       .prepare(
         `INSERT INTO campaign_channels (channel_id, campaign_id) VALUES (?, last_insert_rowid())
@@ -83,7 +87,15 @@ export async function startCampaign(
 }
 
 export async function getCampaign(db: D1Database, id: number): Promise<Campaign | null> {
-  return db.prepare('SELECT id, guild_id, game FROM campaigns WHERE id = ?').bind(id).first<Campaign>();
+  return db.prepare('SELECT id, guild_id, game, gm_user_id FROM campaigns WHERE id = ?').bind(id).first<Campaign>();
+}
+
+/** Records who runs the campaign, or clears it with null. */
+export async function setGm(db: D1Database, campaignId: number, gmUserId: string | null): Promise<void> {
+  await db
+    .prepare('UPDATE campaigns SET gm_user_id = ?, updated_at = unixepoch() WHERE id = ?')
+    .bind(gmUserId, campaignId)
+    .run();
 }
 
 /** Points this channel at an existing campaign, remembering the one it played before. */
@@ -113,6 +125,7 @@ export interface PreviousCampaign {
   game: string;
   /** When this channel last left it; null for a campaign found by server (left before history was kept). */
   left_at: number | null;
+  gm_user_id: string | null;
   /** Its characters' names, alphabetically. */
   characters: string[];
 }
@@ -130,11 +143,11 @@ export async function previousCampaigns(
 ): Promise<PreviousCampaign[]> {
   const { results } = await db
     .prepare(
-      `SELECT id, game, left_at FROM (
-         SELECT c.id, c.game, h.left_at FROM channel_history h JOIN campaigns c ON c.id = h.campaign_id
+      `SELECT id, game, left_at, gm_user_id FROM (
+         SELECT c.id, c.game, h.left_at, c.gm_user_id FROM channel_history h JOIN campaigns c ON c.id = h.campaign_id
          WHERE h.channel_id = ?1
          UNION ALL
-         SELECT c.id, c.game, NULL FROM campaigns c
+         SELECT c.id, c.game, NULL, c.gm_user_id FROM campaigns c
          WHERE ?2 IS NOT NULL AND c.guild_id = ?2
            AND NOT EXISTS (SELECT 1 FROM campaign_channels cc WHERE cc.campaign_id = c.id)
            AND NOT EXISTS (SELECT 1 FROM channel_history ch WHERE ch.campaign_id = c.id)

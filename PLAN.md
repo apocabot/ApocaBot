@@ -447,8 +447,20 @@ Slash commands stay either way: they're the quick path and what screen readers h
       close; Refresh goes back to the start. Your moves with none picked shows a disabled menu
       pointing to Edit sheet. Gear and notes always show ("No gear"), so the moves end with a
       divider; opened moves whose roll is a menu say that choosing rolls
-- [ ] Next (medium): a GM table view (one read-only message with every character's harm and
-      conditions)
+- [x] GM table view (branch `gm-table`): `/game table` is one read-only message with every
+      character (name and player as a mention on one line, the sheet's stats, harm and conditions) and the shared
+      stats, private unless `share:True`. Characters that don't fit Discord's limits (about 17)
+      are named at the end
+- [x] `/game gm player:` records the campaign's GM (`campaigns.gm_user_id`, migration 0005), shown in
+      `/game info`, `/game table`, `/game set`'s question and the "Back to…" message. No
+      permissions come with it
+- [x] Review fixes: the closing list of characters that didn't fit is kept within the text limit
+      ("A, B and 12 more"), the component count includes the container, and the new-campaign
+      message says `/game gm player:@you`
+- [ ] Before production: `npm run db:migrate:dev`, deploy to dev and play-test; then migration
+      0005 on production D1, deploy, and register commands (a person asks)
+- [ ] Later: GM permissions, if a feature needs them (the GM changing a player's harm, hidden
+      clocks, fronts): the recorded GM, or Manage Channels in the channel when none is recorded
 - [ ] Later: pinned sheets that update themselves after slash-command changes (needs the bot
       token in the Worker and a table of posted sheets)
 - [x] Play-test in the dev server (Dungeon World first), then merge to `master` (merged and deployed
@@ -512,3 +524,4 @@ Slash commands stay either way: they're the quick path and what screen readers h
 - 2026-12-07: Review fixes before production: favorites were limited to the first 25 candidates overall (custom moves sorted last, so playbook moves got crowded out); now custom moves have their own two menus and the player's own come first. Favorite changes are a view setting, so they're no longer posted publicly.
 
 - 2026-12-07: Going back to an earlier campaign: `/game load` lists them, and `/game set` asks before replacing a campaign with characters (nothing is deleted, but a switch used to strand characters with no way back). Channel history is a table rather than a column, because a channel can leave many campaigns and a shared campaign can be left by several channels. Campaigns stranded before the history existed are found by server: same guild, no channel playing them, no history.
+- 2026-12-07: GM support starts as a record, not a role. `/game table` is open to everyone: every sheet was already readable with `/character show player:`, and PbtA tables mostly play with open information. `/game gm` stores the GM's user id on the campaign and grants nothing. Players are shown as mentions (`<@id>`, with pings suppressed) rather than stored handles: Discord renders the current server name, so it never goes stale, and we keep no extra personal data. Select-menu labels (`/game load`'s list) can't render mentions, so the GM appears in the messages around it instead.

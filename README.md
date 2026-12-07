@@ -72,6 +72,14 @@ commands don't need one.
 - `/game load`: go back to a campaign this channel played before. Pick one from the list (it shows
   each campaign's game and characters); the campaign you switch away from is kept and listed too.
 - `/game info`: what this channel is playing, its options, and any linked channels.
+- `/game table`: every character in the campaign at a glance: who plays them, their stats, harm
+  and conditions, plus the shared stats. Gear, notes and relationships stay on the sheets. Only you
+  see it unless you add `share:True`. Anyone at the table can use it. In a very big campaign, the
+  characters that don't fit are named at the end.
+- `/game gm player:@someone`: record who runs the campaign (GM, MC, Keeper...). It's shown in
+  `/game info` and `/game table`, and when switching campaigns. It's a note for the table, not a
+  permission: the GM doesn't need a character, and gets no extra controls. `/game gm` on its own
+  says who it is; `clear:True` removes it.
 - `/game option rule:<rule> on:<true|false>`: turn an optional rule on or off, e.g. marking
   Potential (Masks) or XP (Monsterhearts) on a miss.
 - `/campaign link channel:<#channel>`: play the same campaign in another channel or thread of the
