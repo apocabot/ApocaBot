@@ -9,6 +9,7 @@ import { reply } from '../discord/util.js';
 import { UserError } from '../errors.js';
 import { getCampaignState, updateCampaignState } from '../db/campaigns.js';
 import { applySet, applyShift, campaignScope, describeChange, parseAssignments, type Change } from '../engine/sheet.js';
+import { plainName } from '../engine/text.js';
 import { findCampaignStat, findStat } from '../games/index.js';
 import { requireTable } from './context.js';
 import type { Command } from './types.js';
@@ -101,8 +102,8 @@ export const statCommand: Command = {
       );
     }
 
-    const note = opts.string('note')?.trim();
-    if (note) lines.push(`*${note.replace(/\*/g, '')}*`);
+    const note = plainName(opts.string('note') ?? '', 100);
+    if (note) lines.push(`*${note}*`);
     return reply({
       ...(author ? { author: { name: author } } : {}),
       description: lines.join('\n'),

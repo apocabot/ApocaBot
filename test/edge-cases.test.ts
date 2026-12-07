@@ -91,12 +91,13 @@ describe('/move with', () => {
     expect(textOf(res)).toContain('create a character with `/character new`');
   });
 
-  it('keeps names with | through the "Roll again" button', async () => {
+  it('keeps names typed with | through the "Roll again" button', async () => {
     const who = await tableWithCharacter('apocalypse-world');
+    // Names are saved as plain text ("DocRook"), but typing "Doc|Rook" still finds the entry.
     await run(who, 'hx', 'set', { name: 'Doc|Rook', value: 2 });
     const res = await run(who, 'move', undefined, { name: 'help-or-interfere', with: 'Doc|Rook' });
     const again = textOf(await click(who, buttonId(res)!));
-    expect(again).toMatch(/Hx with Doc\|Rook \(2\)/);
+    expect(again).toMatch(/Hx with DocRook \(2\)/);
   });
 });
 

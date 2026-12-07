@@ -6,6 +6,7 @@
  */
 import type { Relation } from '../../schema/game.schema.js';
 import { UserError } from '../errors.js';
+import { plainName } from './text.js';
 
 export interface RelationEntry {
   /** The name as first written ("Lucky"). */
@@ -19,7 +20,17 @@ export const NO_SIDE = '_';
 export const MAX_NAME = 60;
 export const MAX_ENTRIES = 50;
 
-export const relationKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');
+export const relationKey = (name: string) => plainName(name, Infinity).toLowerCase();
+
+/**
+ * The key `name` is stored under in `list`: its relationKey, or for entries saved before names
+ * were cleaned, the old form (trimmed, lower case). New entries get the relationKey.
+ */
+function keyIn(list: Record<string, RelationEntry> | undefined, name: string): string {
+  const key = relationKey(name);
+  const old = name.trim().toLowerCase().replace(/\s+/g, ' ');
+  return list && !(key in list) && old in list ? old : key;
+}
 
 export function sideOf(relation: Relation, side: string | undefined): string {
   if (!relation.sides) return NO_SIDE;
@@ -33,7 +44,7 @@ export function sideLabel(relation: Relation, side: string): string | undefined 
 }
 
 function cleanName(name: string): string {
-  const n = name.trim().replace(/\s+/g, ' ');
+  const n = plainName(name, Infinity);
   if (!n) throw new UserError('Give a name.');
   if (n.length > MAX_NAME) throw new UserError(`Names can be at most ${MAX_NAME} characters.`);
   return n;
@@ -59,12 +70,12 @@ export function adjust(
   delta: number,
 ): Adjustment {
   const name = cleanName(rawName);
-  const key = relationKey(name);
   const state = clone(current);
   const entries = (state[side] ??= {});
+  const key = keyIn(entries, rawName);
   const existing = entries[key];
   const before = existing?.value;
-  const display = existing?.name ?? name;
+  const display = (existing && plainName(existing.name, MAX_NAME)) || name;
 
   if (relation.kind === 'flag') {
     if (delta > 0) {
@@ -124,11 +135,11 @@ export function setValue(
   if (relation.max !== undefined && value > relation.max)
     throw new UserError(`${relation.label} can't be above ${relation.max}.`);
   const name = cleanName(rawName);
-  const key = relationKey(name);
   const state = clone(current);
   const entries = (state[side] ??= {});
+  const key = keyIn(entries, rawName);
   const existing = entries[key];
-  const display = existing?.name ?? name;
+  const display = (existing && plainName(existing.name, MAX_NAME)) || name;
   if (relation.kind === 'count' && value === 0) {
     delete entries[key];
     return { state, name: display, before: existing?.value, after: undefined };
@@ -143,12 +154,12 @@ export function removeEntry(
   side: string,
   rawName: string,
 ): { state: RelationState; name: string } {
-  const key = relationKey(rawName);
+  const key = keyIn(current?.[side], rawName);
   const state = clone(current);
   const entry = state[side]?.[key];
-  if (!entry) throw new UserError(`${rawName.trim()} isn't on that list.`);
+  if (!entry) throw new UserError(`${plainName(rawName, MAX_NAME)} isn't on that list.`);
   delete state[side]![key];
-  return { state, name: entry.name };
+  return { state, name: plainName(entry.name, MAX_NAME) || entry.name };
 }
 
 /**
@@ -161,11 +172,11 @@ export function restoreEntry(
   name: string,
   value: number | undefined,
 ): RelationState {
-  const key = relationKey(name);
   const state = clone(current);
   const list = (state[side] ??= {});
+  const key = keyIn(list, name);
   if (value === undefined) delete list[key];
-  else list[key] = { name: list[key]?.name ?? name.trim(), value };
+  else list[key] = { name: list[key]?.name ?? plainName(name, MAX_NAME), value };
   return state;
 }
 
@@ -174,14 +185,16 @@ export function entries(current: RelationState | undefined, side: string): Relat
 }
 
 export function findEntry(current: RelationState | undefined, side: string, name: string): RelationEntry | undefined {
-  return current?.[side]?.[relationKey(name)];
+  return current?.[side]?.[keyIn(current?.[side], name)];
 }
 
 /** "Hx+2", "Strings 3", or just the name for flags. */
 export function formatEntry(relation: Relation, e: RelationEntry): string {
-  if (relation.kind === 'flag') return e.name;
-  if (relation.kind === 'count') return `${e.name} (${e.value})`;
-  return `${e.name} ${e.value > 0 ? '+' : ''}${e.value}`;
+  // Names saved before they were cleaned may hold formatting.
+  const name = plainName(e.name, MAX_NAME) || '?';
+  if (relation.kind === 'flag') return name;
+  if (relation.kind === 'count') return `${name} (${e.value})`;
+  return `${name} ${e.value > 0 ? '+' : ''}${e.value}`;
 }
 
 function alreadyFlagged(relation: Relation, side: string, name: string): string {

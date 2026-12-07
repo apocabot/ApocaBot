@@ -459,6 +459,12 @@ Slash commands stay either way: they're the quick path and what screen readers h
       message says `/game gm player:@you`
 - [ ] Before production: `npm run db:migrate:dev`, deploy to dev and play-test; then migration
       0005 on production D1, deploy, and register commands (a person asks)
+- [x] Plain text (branch `plain-text`): `src/engine/text.ts` cleans player text on save and on
+      read. Names (characters, custom moves, relationship names, free-text conditions, change
+      notes) lose formatting, mentions, links, invisible characters and a leading list or heading
+      marker; gear, notes and move text keep emphasis and lists but lose mentions, headings and
+      code fences, and masked links show their address. Typed names still find entries saved
+      before cleaning
 - [ ] Later: GM permissions, if a feature needs them (the GM changing a player's harm, hidden
       clocks, fronts): the recorded GM, or Manage Channels in the channel when none is recorded
 - [ ] Later: pinned sheets that update themselves after slash-command changes (needs the bot
@@ -525,3 +531,4 @@ Slash commands stay either way: they're the quick path and what screen readers h
 
 - 2026-12-07: Going back to an earlier campaign: `/game load` lists them, and `/game set` asks before replacing a campaign with characters (nothing is deleted, but a switch used to strand characters with no way back). Channel history is a table rather than a column, because a channel can leave many campaigns and a shared campaign can be left by several channels. Campaigns stranded before the history existed are found by server: same guild, no channel playing them, no history.
 - 2026-12-07: GM support starts as a record, not a role. `/game table` is open to everyone: every sheet was already readable with `/character show player:`, and PbtA tables mostly play with open information. `/game gm` stores the GM's user id on the campaign and grants nothing. Players are shown as mentions (`<@id>`, with pings suppressed) rather than stored handles: Discord renders the current server name, so it never goes stale, and we keep no extra personal data. Select-menu labels (`/game load`'s list) can't render mentions, so the GM appears in the messages around it instead.
+- 2026-12-07: Player text is mostly plain text, cleaned when saved and again when read, rather than escaped where it's shown: there are dozens of places that show names, and some (menu labels, form values) show raw text where escapes would appear as backslashes. Reading cleans rows saved earlier and v1 data without a data migration. Names lose all formatting; free text keeps bold, italics and lists, since players use them on purpose. Mentions never pinged (every reply sets `allowed_mentions: { parse: [] }`); cleaning stops names passing for mentions of other people. Length limits were already in place and are unchanged. Error messages that repeat what was typed are private, and aren't cleaned.

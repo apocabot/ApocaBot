@@ -6,6 +6,7 @@
 import type { Game, Stat } from '../../schema/game.schema.js';
 import { UserError } from '../errors.js';
 import { matchStat } from '../games/index.js';
+import { plainName } from './text.js';
 
 export type StatValue = number | string | string[];
 export type StatValues = Record<string, StatValue>;
@@ -193,7 +194,7 @@ export function markCheck(scope: Scope, current: StatValues, stat: Checks, entry
     if (!choice) throw new SheetError(`${stat.label} are: ${stat.choices.map((c) => c.label).join(', ')}.`);
     ({ id, label } = choice);
   } else {
-    id = label = entry.trim().slice(0, 100);
+    id = label = plainName(entry, 100);
     if (!id) throw new SheetError(`Write the ${stat.label.toLowerCase()} to mark.`);
   }
   if (marked.some((m) => m.toLowerCase() === id.toLowerCase())) {
@@ -218,7 +219,11 @@ export function clearCheck(scope: Scope, current: StatValues, stat: Checks, entr
     };
   }
   const id = stat.choices ? findChoice(stat, entry)?.id : entry.trim();
-  const found = marked.find((m) => m.toLowerCase() === id?.toLowerCase());
+  // Free text is saved cleaned (older entries may not be), so compare both forms.
+  const same = (m: string) =>
+    m.toLowerCase() === id?.toLowerCase() ||
+    (!stat.choices && !!id && plainName(m, 100).toLowerCase() === plainName(id, 100).toLowerCase());
+  const found = marked.find(same);
   if (!found) throw new SheetError(`${checkLabel(stat, entry)} isn't marked.`);
   values[stat.id] = marked.filter((m) => m !== found);
   return { values, message: `Cleared ${checkLabel(stat, found)}.` };
@@ -243,7 +248,9 @@ export function formatStat(scope: Scope, stat: Stat, values: StatValues): string
       const marked = v as string[];
       if (!marked.length) return '—';
       const full = stat.choices && stat.full_note && stat.choices.every((c) => marked.includes(c.id));
-      return marked.map((m) => checkLabel(stat, m)).join(', ') + (full ? ` · ${stat.full_note}` : '');
+      // Free-text entries saved before they were cleaned may hold formatting.
+      const label = (m: string) => (stat.choices ? checkLabel(stat, m) : plainName(m, 100));
+      return marked.map(label).join(', ') + (full ? ` · ${stat.full_note}` : '');
     }
     case 'track': {
       const n = v as number;

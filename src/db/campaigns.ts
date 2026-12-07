@@ -1,5 +1,6 @@
 import { ConcurrentUpdateError } from './characters.js';
 import type { StatValues } from '../engine/sheet.js';
+import { plainName } from '../engine/text.js';
 
 export interface Campaign {
   id: number;
@@ -169,7 +170,10 @@ export async function previousCampaigns(
     .bind(JSON.stringify(candidates.map((r) => r.id)))
     .all<{ campaign_id: number; name: string }>();
   return candidates
-    .map((r) => ({ ...r, characters: names.results.filter((n) => n.campaign_id === r.id).map((n) => n.name) }))
+    .map((r) => ({
+      ...r,
+      characters: names.results.filter((n) => n.campaign_id === r.id).map((n) => plainName(n.name, 80) || 'Unnamed'),
+    }))
     .filter((r) => r.characters.length)
     .slice(0, limit);
 }

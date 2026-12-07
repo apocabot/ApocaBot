@@ -141,6 +141,11 @@ and with the on-a-miss option on, Masks marks Potential and Monsterhearts marks 
   Custom moves show up in `/move` next to the game's moves.
 - `/custom-move edit`, `/custom-move delete`, `/custom-move list`
 
+What you write is kept as plain text. Names (characters, custom moves, Hx and the like,
+conditions) lose all formatting, mentions and links. Gear, notes and move text keep **bold**,
+_italics_ and lists, but headings, code blocks and mentions are taken out, and links show their
+address.
+
 ### Game-specific commands
 
 These only work in games that use them:

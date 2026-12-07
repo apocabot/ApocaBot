@@ -78,6 +78,7 @@ import {
   type StatValues,
 } from '../engine/sheet.js';
 import { spikeMarker } from '../engine/spikes.js';
+import { plainName } from '../engine/text.js';
 import type { AppEnv } from '../env.js';
 import { UserError } from '../errors.js';
 import { choosableStats, matchStat, type Game, type Move, type Relation, type Stat } from '../games/index.js';
@@ -999,10 +1000,7 @@ async function changeRelationFromSheet(click: Click): Promise<APIInteractionResp
 
 /** A form's note, without characters that would break the posted message's formatting. */
 function cleanNote(note: string): string {
-  return note
-    .replace(/[*_~`|\n]/g, '')
-    .trim()
-    .slice(0, 100);
+  return plainName(note, 100);
 }
 
 // --- Changing numbers --------------------------------------------------------------------------

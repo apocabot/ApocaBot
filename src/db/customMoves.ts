@@ -1,23 +1,40 @@
 import type { CustomMove } from '../engine/moves.js';
+import { plainName, plainText } from '../engine/text.js';
 import { UserError } from '../errors.js';
 
 export const MAX_CUSTOM_MOVES = 100;
 
 const COLUMNS = 'slug, name, roll, text, critical, hit, partial, miss';
+export const MAX_MOVE_NAME = 80;
+
+/** Name and texts as plain text (see engine/text.ts). Used on save and on read. */
+export function cleanMove<T extends CustomMove>(m: T): T {
+  const opt = (s: string | null | undefined) => (s ? plainText(s) || null : s);
+  return {
+    ...m,
+    name: plainName(m.name, MAX_MOVE_NAME) || m.slug,
+    text: plainText(m.text),
+    critical: opt(m.critical),
+    hit: opt(m.hit),
+    partial: opt(m.partial),
+    miss: opt(m.miss),
+  };
+}
 
 export async function listCustomMoves(db: D1Database, campaignId: number): Promise<CustomMove[]> {
   const { results } = await db
     .prepare(`SELECT ${COLUMNS}, created_by FROM custom_moves WHERE campaign_id = ? ORDER BY name COLLATE NOCASE`)
     .bind(campaignId)
     .all<CustomMove>();
-  return results;
+  return results.map(cleanMove);
 }
 
 export async function getCustomMove(db: D1Database, campaignId: number, slug: string): Promise<CustomMove | null> {
-  return db
+  const move = await db
     .prepare(`SELECT ${COLUMNS} FROM custom_moves WHERE campaign_id = ? AND slug = ?`)
     .bind(campaignId, slug)
     .first<CustomMove>();
+  return move && cleanMove(move);
 }
 
 /** Creates a custom move, or replaces the one with `replacing` slug (which may rename it). */
@@ -28,6 +45,7 @@ export async function saveCustomMove(
   move: CustomMove,
   replacing?: string,
 ): Promise<void> {
+  move = cleanMove(move);
   const clash = await getCustomMove(db, campaignId, move.slug);
   if (clash && clash.slug !== replacing) {
     throw new UserError(`There's already a custom move called **${clash.name}**. Edit it with \`/custom-move edit\`.`);

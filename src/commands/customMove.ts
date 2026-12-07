@@ -8,12 +8,13 @@ import {
   ApplicationIntegrationType,
   InteractionContextType,
 } from 'discord-api-types/v10';
-import { deleteCustomMove, getCustomMove, listCustomMoves, saveCustomMove } from '../db/customMoves.js';
+import { deleteCustomMove, getCustomMove, listCustomMoves, MAX_MOVE_NAME, saveCustomMove } from '../db/customMoves.js';
 import { customId, modal, modalValues } from '../discord/components.js';
 import { parseOptions, userId } from '../discord/options.js';
 import { ephemeral, reply } from '../discord/util.js';
 import { formatOutcomes, isMoveRoll, normalizeCustomRoll, parseOutcomes, type CustomMove } from '../engine/moves.js';
 import { parseRoll, withDefaultDice } from '../engine/dice.js';
+import { plainName, plainText } from '../engine/text.js';
 import type { AppEnv } from '../env.js';
 import { UserError } from '../errors.js';
 import { requireTable, type Table } from './context.js';
@@ -163,10 +164,10 @@ async function findCustom(env: AppEnv, campaignId: number, nameOrSlug: string): 
 }
 
 function buildMove({ game }: Table, values: Map<string, string>): CustomMove {
-  const name = (values.get('name') ?? '').trim();
+  const name = plainName(values.get('name') ?? '', MAX_MOVE_NAME);
   const slug = slugify(name);
   if (!slug) throw new UserError('The name needs at least one letter or number.');
-  const text = (values.get('text') ?? '').trim();
+  const text = plainText(values.get('text') ?? '');
   if (!text) throw new UserError('The move needs some text.');
   const roll = normalizeCustomRoll(game, values.get('roll') ?? '');
   const outcomes = parseOutcomes(values.get('outcomes') ?? '');

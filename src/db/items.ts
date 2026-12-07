@@ -2,6 +2,7 @@
  * Gear and notes: ordered lists on a character. Positions are kept dense (1..n) so players can
  * refer to items by the number they see. Multi-step changes run in one D1 batch (a transaction).
  */
+import { plainText } from '../engine/text.js';
 import { UserError } from '../errors.js';
 
 export type ItemKind = 'gear' | 'note';
@@ -14,12 +15,21 @@ export interface Item {
 
 export const MAX_ITEMS = 50;
 
+const clean = (item: Item): Item => ({ ...item, text: plainText(item.text) });
+
+/** An entry's text as saved (see engine/text.ts). Throws if nothing is left. */
+function itemText(text: string): string {
+  const clean = plainText(text);
+  if (!clean) throw new UserError('That entry is empty once formatting is taken out.');
+  return clean;
+}
+
 export async function listItems(db: D1Database, characterId: number, kind: ItemKind): Promise<Item[]> {
   const { results } = await db
     .prepare('SELECT id, position, text FROM character_items WHERE character_id = ? AND kind = ? ORDER BY position')
     .bind(characterId, kind)
     .all<Item>();
-  return results;
+  return results.map(clean);
 }
 
 export async function addItem(db: D1Database, characterId: number, kind: ItemKind, text: string): Promise<Item> {
@@ -30,7 +40,7 @@ export async function addItem(db: D1Database, characterId: number, kind: ItemKin
        HAVING COUNT(*) < ?4
        RETURNING id, position, text`,
     )
-    .bind(characterId, kind, text, MAX_ITEMS)
+    .bind(characterId, kind, itemText(text), MAX_ITEMS)
     .first<Item>();
   if (!item) throw new UserError(`That list is full (${MAX_ITEMS} entries). Remove something first.`);
   return item;
@@ -43,9 +53,10 @@ export async function replaceItems(
   kind: ItemKind,
   texts: string[],
 ): Promise<void> {
+  const cleaned = texts.map(plainText).filter(Boolean);
   await db.batch([
     db.prepare('DELETE FROM character_items WHERE character_id = ? AND kind = ?').bind(characterId, kind),
-    ...texts.map((text, i) =>
+    ...cleaned.map((text, i) =>
       db
         .prepare('INSERT INTO character_items (character_id, kind, position, text) VALUES (?, ?, ?, ?)')
         .bind(characterId, kind, i + 1, text),
@@ -82,8 +93,9 @@ export async function editItem(
   text: string,
 ): Promise<Item> {
   const item = await requireItem(db, characterId, kind, position);
-  await db.prepare('UPDATE character_items SET text = ? WHERE id = ?').bind(text, item.id).run();
-  return { ...item, text };
+  const saved = itemText(text);
+  await db.prepare('UPDATE character_items SET text = ? WHERE id = ?').bind(saved, item.id).run();
+  return { ...item, text: saved };
 }
 
 /** Moves the item at `from` to `to`; the items in between shift by one. */
@@ -126,7 +138,7 @@ async function requireItem(db: D1Database, characterId: number, kind: ItemKind, 
     .prepare('SELECT id, position, text FROM character_items WHERE character_id = ? AND kind = ? AND position = ?')
     .bind(characterId, kind, position)
     .first<Item>();
-  if (item) return item;
+  if (item) return clean(item);
   const count = (await listItems(db, characterId, kind)).length;
   throw new UserError(
     count ? `There's no number ${position}. Pick a number from 1 to ${count}.` : 'That list is empty.',

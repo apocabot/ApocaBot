@@ -1,6 +1,16 @@
 import type { StatValues } from '../engine/sheet.js';
 import type { FeatureState } from '../engine/state.js';
+import { plainName } from '../engine/text.js';
 import { UserError } from '../errors.js';
+
+export const MAX_CHARACTER_NAME = 80;
+
+/** A character name as saved: plain text (see engine/text.ts). Throws if nothing is left. */
+export function characterName(name: string): string {
+  const clean = plainName(name, MAX_CHARACTER_NAME);
+  if (!clean) throw new UserError('Give your character a name with some letters or numbers in it.');
+  return clean;
+}
 
 export interface Character {
   id: number;
@@ -20,6 +30,7 @@ interface Row extends Omit<Character, 'stats' | 'features'> {
 const COLUMNS = 'id, campaign_id, user_id, name, stats, feature_state, version';
 const fromRow = ({ feature_state, ...row }: Row): Character => ({
   ...row,
+  name: plainName(row.name, MAX_CHARACTER_NAME) || 'Unnamed',
   stats: JSON.parse(row.stats) as StatValues,
   features: JSON.parse(feature_state) as FeatureState,
 });
@@ -62,7 +73,7 @@ export async function createCharacter(
          version = version + 1, updated_at = unixepoch()
        RETURNING ${COLUMNS}`,
     )
-    .bind(campaignId, userId, name, JSON.stringify(stats));
+    .bind(campaignId, userId, characterName(name), JSON.stringify(stats));
   const [, inserted] = await db.batch<Row>([clearItems, upsert]);
   return fromRow(inserted!.results[0]!);
 }
@@ -94,7 +105,7 @@ export async function updateCharacter<T>(
          WHERE id = ? AND version = ? RETURNING ${COLUMNS}`,
       )
       .bind(
-        name ?? before.name,
+        name === undefined ? before.name : characterName(name),
         JSON.stringify(stats ?? before.stats),
         JSON.stringify(features ?? before.features),
         before.id,

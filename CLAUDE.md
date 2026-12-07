@@ -48,6 +48,9 @@ npx wrangler d1 migrations apply DB --remote --env production   # production D1 
 - `src/engine/`: pure game logic: `dice.ts` (expressions), `sheet.ts` (stat defaults, set/shift
   rules, rendering) and `moves.ts` (resolving a move into a roll and outcome). Take randomness as
   a `Rng` parameter so tests can pass a fixed sequence.
+- `src/engine/text.ts`: `plainName` and `plainText`. Player-written text goes through them when
+  it's saved and again when it's read (older rows and v1 data may hold anything). Use them for
+  any new kind of player text.
 - `src/games/index.ts`: lookups over the compiled games (`getGame`, `searchMoves`, `findStat`,
   `choosableStats`). Types come from `schema/game.schema.ts`.
 - `src/db/`: typed D1 queries. Change characters only through `updateCharacter` (it handles
