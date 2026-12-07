@@ -173,6 +173,10 @@ For development (tests, layout, conventions), see [CLAUDE.md](CLAUDE.md) and [PL
 
 ## Credits
 
+ApocaBot's code is released under the [MIT License](LICENSE). Game text in `games/` (moves and
+other rules text) belongs to the games' authors and publishers and is not covered by it; Dungeon
+World's text is CC-BY 3.0.
+
 The games belong to their authors and publishers:
 
 - _Apocalypse World_ by D. Vincent Baker and Meguey Baker
