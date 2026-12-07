@@ -10,7 +10,8 @@
  *                          with `with:` (help or interfere +Hx) roll with a name from a menu
  *   die stats           -> a "Roll <die>" button
  *   checks with choices -> a multi-select; free-text checks -> "Add condition" + a clear select
- *   basic moves, custom moves -> one select each; a chosen move opens in the sheet with a Roll
+ *   basic moves, then a second menu of your moves that also browses every other move group and
+ *                          the custom moves; a chosen move opens in the sheet with a Roll
  *                          button (or a stat menu), so choosing a move never rolls it by accident
  *
  * Every click re-reads the character and redraws the message (UPDATE_MESSAGE), so a sheet is never
@@ -118,6 +119,8 @@ export interface SheetOptions {
   bonus?: number;
   /** Show notes: only on the owner's own private sheet (notes may hold secrets). */
   showNotes?: boolean;
+  /** What the second move menu lists (see moveBrowser); '' for its usual list. */
+  menu?: string;
 }
 
 export async function loadSheet(env: AppEnv, table: Table, ownerId: string): Promise<SheetData | null> {
@@ -150,7 +153,7 @@ export function sheetMessage(data: SheetData, options: SheetOptions): APIInterac
 }
 
 function sheetComponents(data: SheetData, options: SheetOptions): APIComponentInContainer[] {
-  const { table, character, shared, gear, notes, customMoves } = data;
+  const { table, character, shared, gear, notes } = data;
   const { game } = table;
   const owner = character.user_id;
   // The campaign id makes old sheets fail clearly after /game set starts a new campaign here.
@@ -262,44 +265,8 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
         ),
       );
     }
-    const favorites = resolveFavorites(favoriteCandidates(game, customMoves), character.features.favorites);
-    if (favorites.length) {
-      // The player's own picks replace the Custom moves menu (Edit sheet chooses them).
-      out.push(
-        row(
-          select(
-            id('cmove'),
-            'Your moves…',
-            favorites.map((f) => ({
-              label: f.name.slice(0, 100),
-              value: f.ref,
-              description:
-                f.kind === 'game'
-                  ? rollHint(game, f.move)
-                  : f.move.roll
-                    ? `Roll ${f.move.roll}`.slice(0, 100)
-                    : 'Read the move',
-            })),
-          ),
-        ),
-      );
-    } else if (customMoves.length) {
-      out.push(
-        row(
-          select(
-            id('cmove'),
-            customMoves.length > MAX_OPTIONS
-              ? `Custom moves (first ${MAX_OPTIONS} of ${customMoves.length}; /move has them all)…`
-              : 'Custom moves…',
-            customMoves.slice(0, MAX_OPTIONS).map((m) => ({
-              label: m.name.slice(0, 100),
-              value: `${CUSTOM}${m.slug}`,
-              description: m.roll ? `Roll ${m.roll}`.slice(0, 100) : 'Read the move',
-            })),
-          ),
-        ),
-      );
-    }
+    const browser = moveBrowser(data, options.menu ?? '', id);
+    if (browser) out.push(browser);
     // Dice rolled right after a move (Dungeon World damage): one click, next to the moves.
     const dice = game.stats.flatMap((s) => {
       const die = s.type === 'die' ? statValue(game, character.stats, s.id) : undefined;
@@ -322,6 +289,80 @@ function sheetComponents(data: SheetData, options: SheetOptions): APIComponentIn
 
   if (options.interactive) out.push(row(...bottom, button('Edit sheet', id('edit')), button('Refresh', id('sheet'))));
   return out;
+}
+
+/**
+ * The second move menu, which also browses: it lists one of
+ *   f        your moves (favorites), then "More moves…"   (the usual list, if you have picked some)
+ *   i        the game's other move groups and Custom moves (the usual list otherwise)
+ *   g:<id>   one group's moves         c   custom moves
+ * Choosing an entry ending in "…" (value ">" + list) shows that list instead of opening a move.
+ * The list is carried in the menu's id, so nothing is stored.
+ */
+function moveBrowser(
+  data: SheetData,
+  menu: string,
+  id: (action: string, ...args: string[]) => string,
+): APIActionRowComponent<APIComponentInMessageActionRow> | undefined {
+  const { game } = data.table;
+  const { customMoves } = data;
+  const favorites = resolveFavorites(favoriteCandidates(game, customMoves), data.character.features.favorites);
+  const groups = game.categories.slice(1).filter((c) => game.moves.some((m) => m.category === c.id));
+  const group = menu.startsWith('g:') ? groups.find((c) => `g:${c.id}` === menu) : undefined;
+  const list =
+    (menu === 'f' && favorites.length) || (menu === 'c' && customMoves.length) || group
+      ? menu
+      : !menu && favorites.length
+        ? 'f'
+        : 'i';
+  const nav = (label: string, to: string, description?: string): APISelectMenuOption => ({
+    label,
+    value: `>${to}`,
+    ...(description ? { description } : {}),
+  });
+  const gameMove = (m: Move): APISelectMenuOption => ({
+    label: m.name.slice(0, 100),
+    value: m.id,
+    description: rollHint(game, m),
+  });
+  const customMove = (m: CustomMove): APISelectMenuOption => ({
+    label: m.name.slice(0, 100),
+    value: `${CUSTOM}${m.slug}`,
+    description: m.roll ? `Roll ${m.roll}`.slice(0, 100) : 'Read the move',
+  });
+  const back = nav('← All moves', 'i');
+
+  let placeholder: string;
+  let options: APISelectMenuOption[];
+  if (list === 'f') {
+    placeholder = 'Your moves…';
+    options = [
+      ...favorites.slice(0, MAX_OPTIONS - 1).map((f) => (f.kind === 'game' ? gameMove(f.move) : customMove(f.move))),
+      nav('More moves…', 'i', 'Every move group, and custom moves'),
+    ];
+  } else if (list === 'c') {
+    const shown = customMoves.slice(0, MAX_OPTIONS - 1);
+    placeholder =
+      shown.length < customMoves.length
+        ? `Custom moves (first ${shown.length} of ${customMoves.length}; /move has them all)…`
+        : 'Custom moves…';
+    options = [...shown.map(customMove), back];
+  } else if (group) {
+    placeholder = `${group.name}…`;
+    const moves = game.moves.filter((m) => m.category === group.id);
+    options = [...moves.slice(0, MAX_OPTIONS - 1).map(gameMove), back];
+  } else {
+    placeholder = favorites.length ? 'More moves…' : 'More moves: groups and custom moves…';
+    options = [
+      ...groups.map((c) =>
+        nav(`${c.name}…`, `g:${c.id}`, plural(game.moves.filter((m) => m.category === c.id).length, 'move')),
+      ),
+      ...(customMoves.length ? [nav('Custom moves…', 'c', `${customMoves.length} made for this campaign`)] : []),
+      ...(favorites.length ? [nav('← Your moves', 'f')] : []),
+    ].slice(0, MAX_OPTIONS);
+  }
+  if (!options.length) return undefined;
+  return row(select(id('cmove', list), placeholder, options));
 }
 
 /** A move opened from a menu: its text, then Roll (or a stat menu for choose-a-stat moves) and Close. */
@@ -456,12 +497,12 @@ async function start(
 }
 
 /** Redraw the sheet in place. */
-async function update(click: Click, openMove?: string, bonus?: number): Promise<APIInteractionResponse> {
+async function update(click: Click, openMove?: string, bonus?: number, menu?: string): Promise<APIInteractionResponse> {
   const data = await loadSheet(click.env, click.table, click.owner);
   if (!data) throw new UserError("This character doesn't exist any more. Create one with `/character new`.");
   return {
     type: InteractionResponseType.UpdateMessage,
-    data: sheetMessage(data, { interactive: true, openMove, bonus, showNotes: isPrivate(click.interaction) }),
+    data: sheetMessage(data, { interactive: true, openMove, bonus, menu, showNotes: isPrivate(click.interaction) }),
   };
 }
 
@@ -505,8 +546,15 @@ export async function sheetComponent(
       return update(click);
 
     case 'move': // open the move in the sheet; rolling it is a separate click
-    case 'cmove':
       return update(click, values[0]);
+
+    case 'cmove': {
+      // The second menu: ">list" browses to another list; anything else opens that move and keeps the list.
+      const chosen = values[0] ?? '';
+      return chosen.startsWith('>')
+        ? update(click, undefined, undefined, chosen.slice(1))
+        : update(click, chosen, 0, a1);
+    }
 
     case 'roll': {
       // the opened move's Roll button, or its stat menu; a2 is the bonus
@@ -717,7 +765,7 @@ export function editForm(
           description:
             candidates.length > options.length
               ? `The sheet's "Your moves" menu. Only ${options.length} of ${candidates.length} fit here; /move has them all.`
-              : `The sheet's "Your moves" menu, in place of Custom moves.`,
+              : `Listed in your sheet's "Your moves" menu.`,
           multiple: true,
           values: current,
           options: options.map((o) => ({
@@ -1273,6 +1321,7 @@ function clip(s: string, max: number, more: string): string {
   return `${s.slice(0, max).replace(/\n[^\n]*$/, '')}\n… (see \`${more}\`)`;
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 /** "Conditions" -> "condition" for button labels. */
 const singular = (label: string) => label.toLowerCase().replace(/s$/, '');

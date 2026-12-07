@@ -93,7 +93,17 @@ describe('the interactive sheet', () => {
       for (const m of game.moves.filter((m) => m.category === game.categories[0]!.id)) {
         states.push(await choose(who, control(sheet, /^Basic Moves|Moves…$/), [m.id]));
       }
-      states.push(await choose(who, control(sheet, /^Custom moves/), ['custom:fly-high']));
+      // Every list of the second menu, and every move opened from one.
+      const more = control(sheet, /^More moves/);
+      for (const c of game.categories.slice(1)) {
+        const list = await choose(who, more, [`>g:${c.id}`]);
+        states.push(list);
+        for (const m of game.moves.filter((m) => m.category === c.id)) {
+          states.push(await choose(who, control(list, new RegExp(`^${c.name}…$`)), [m.id]));
+        }
+      }
+      const customs = await choose(who, more, ['>c']);
+      states.push(customs, await choose(who, control(customs, /^Custom moves/), ['custom:fly-high']));
       for (const state of states) {
         const ids = componentsOf(state)
           .map((c) => c.custom_id)
@@ -297,7 +307,7 @@ describe('the interactive sheet', () => {
     const who = await tableWithCharacter('the-veil');
     await submit(who, 'custom-move:create:', { name: 'Blade Dance', roll: '+1', text: 'Spin.' });
     const sheet = await run(who, 'character', 'show');
-    expect(componentsOf(sheet).some((c) => c.placeholder === 'Custom moves…')).toBe(true);
+    expect(componentsOf(sheet).some((c) => c.placeholder === 'More moves: groups and custom moves…')).toBe(true);
 
     const form = await click(who, control(sheet, /^Edit sheet$/));
     const menu = form.data.components.find((c: any) => c.component.custom_id === 'favorites').component;
@@ -319,8 +329,8 @@ describe('the interactive sheet', () => {
     expect(mine.options.map((o: any) => [o.value, o.description])).toEqual([
       ['leverage', 'Roll +Giri'],
       ['custom:blade-dance', 'Roll 1'],
+      ['>i', 'Every move group, and custom moves'],
     ]);
-    expect(componentsOf(saved).some((c) => c.placeholder === 'Custom moves…')).toBe(false);
     // The form shows them chosen next time.
     const again = await click(who, control(saved, /^Edit sheet$/));
     const chosen = again.data.components.find((c: any) => c.component.custom_id === 'favorites').component.options;
@@ -343,9 +353,38 @@ describe('the interactive sheet', () => {
     // A deleted custom move drops off; choosing none brings back Custom moves.
     await run(who, 'custom-move', 'delete', { name: 'blade-dance' });
     const left = await run(who, 'character', 'show');
-    expect(componentsOf(left).find((c) => c.placeholder === 'Your moves…').options).toHaveLength(1);
+    expect(componentsOf(left).find((c) => c.placeholder === 'Your moves…').options).toHaveLength(2);
     const cleared = await submit(who, form.data.custom_id, { name: 'Hero', stats: '', favorites: [] });
     expect(componentsOf(cleared).some((c) => c.placeholder === 'Your moves…')).toBe(false);
+  });
+
+  it('browses every move group and the custom moves from the second menu', async () => {
+    const who = await tableWithCharacter('urban-shadows');
+    await submit(who, 'custom-move:create:', { name: 'Bloodhound', roll: '', text: 'Sniff.' });
+    const sheet = await run(who, 'character', 'show');
+    const more = componentsOf(sheet).find((c) => /^More moves/.test(c.placeholder ?? ''));
+    expect(more.options.map((o: any) => [o.label, o.value, o.description])).toEqual([
+      ['Faction Moves…', '>g:faction', '4 moves'],
+      ['Debt Moves…', '>g:debt', '4 moves'],
+      ['Corruption…', '>g:corruption', '1 move'],
+      ['Battle Moves…', '>g:battle', '1 move'],
+      ['Session Moves…', '>g:session', '2 moves'],
+      ['Custom moves…', '>c', '1 made for this campaign'],
+    ]);
+    const debts = await choose(who, more.custom_id, ['>g:debt']);
+    const list = componentsOf(debts).find((c) => c.placeholder === 'Debt Moves…');
+    expect(list.options).toHaveLength(5);
+    expect(list.options.at(-1)).toMatchObject({ label: '← All moves', value: '>i' });
+
+    // Opening a move keeps the list, so a neighbor is one click away.
+    const opened = await choose(who, list.custom_id, [list.options[0].value]);
+    expect(textOf(opened)).toContain(list.options[0].label);
+    expect(componentsOf(opened).some((c) => c.placeholder === 'Debt Moves…')).toBe(true);
+    // Back to the groups; Refresh goes back to the usual list.
+    const back = await choose(who, list.custom_id, ['>i']);
+    expect(componentsOf(back).some((c) => /^More moves/.test(c.placeholder ?? ''))).toBe(true);
+    const refreshed = await click(who, control(opened, /^Refresh$/));
+    expect(componentsOf(refreshed).some((c) => /^More moves/.test(c.placeholder ?? ''))).toBe(true);
   });
 
   it('adds a bonus to an opened move’s roll', async () => {
@@ -502,14 +541,15 @@ describe('the interactive sheet', () => {
     await submit(who, 'custom-move:create:', { name: 'Fly High', roll: '+wis', text: 'Take to the air.' });
     const sheet = await run(who, 'character', 'show');
     takeFollowUps();
-    const lore = await choose(who, control(sheet, /^Custom moves/), ['custom:old-lore']);
+    const customs = await choose(who, control(sheet, /^More moves/), ['>c']);
+    const lore = await choose(who, control(customs, /^Custom moves/), ['custom:old-lore']);
     expect(textOf(lore)).toContain('Old Lore\nTell us a story.');
     expect(
       componentsOf(lore)
         .filter((c) => c.type === 2 && /^(Roll (?!Damage)|Close)/.test(c.label))
         .map((c) => c.label),
     ).toEqual(['Close']);
-    const fly = await choose(who, control(sheet, /^Custom moves/), ['custom:fly-high']);
+    const fly = await choose(who, control(customs, /^Custom moves/), ['custom:fly-high']);
     await click(who, control(fly, /^Roll \+wis$/));
     expect(takeFollowUps()[0].embeds[0].title).toBe('Fly High');
     expect(textOf(await click(who, control(lore, /^Close$/)))).not.toContain('Tell us a story.');
